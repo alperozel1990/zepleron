@@ -1,0 +1,4 @@
+#!/data/data/com.termux/files/usr/bin/bash
+cd ~/projects/.zw-rev
+aiteam review --diff-file ~/projects/zepleron/.argon/zp-delta-72d5dcc.diff --author claude --mate claude --focus "Dar inceleme, Nakama JS goja portal/server/zp.js, 69b5527 -> 72d5dcc farkı (çalışma ağacı 72d5dcc). Yalnız: (a) zpAdGosterilir ad#KOD biçimi sahibin profil/ad (ad+kod) kaydıyla birebir eşleşmezse tüm dize filtreye giriyor mu, taklit/atlatma yolu var mı, toplu liste okumasında performans/hata davranışı (okuma hatasında güvenli tarafta mı: gizle); (b) zpAdSifirla ad/takma + display_name temizliği yalnız profil yazımı başarılıysa mı, tekrar denemede idempotent mi. Kısa bulgu listesi, son satır VERDICT. Türkçe." > ~/projects/zepleron/.argon/claude-review2.txt 2>&1
+echo "rc=$?" >> ~/projects/zepleron/.argon/claude-review2.txt

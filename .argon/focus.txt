@@ -1,0 +1,6 @@
+DAR güvenlik incelemesi (Nakama JS goja, portal/server/zp.js; fark = canlı zp 36d2a8a -> profil-a1-zp ucu). Yalnız şunlar:
+(1) zp_game_token RS256 JWT elle imzası (zpJwtRs256): base64url ve padding, imza girdisi, alg sabit, kid ortamdan, çalışma ortamı eksikse hata (kid olmayan belirteç üretilmemeli); name yalnız profil/ad kaydından ve ad hâlâ tutuluyorsa; K2 hesap varlık kontrolü; aud izin listesi; exp en çok 300 sn; jti.
+(2) names/<key> yalnız-yoksa-yaz (version *) + until + sürüm koşullu devralma; profil yazımı başarısızsa ad serbest bırakma; 90 gün misafir devralma yarışları; profil/gorulme sahte güncellenebilir mi; ayrılmış custom id önekleri ve Discord bağının sunucu-yazılı tanınması.
+(3) K9 kalıcı oran sınırı (kullanıcı+IP), sayaç okunamazsa kapalı başarısız, rl/<scope> tek nesne yarışları.
+(4) zpBeforeUpdateAccount / zpBeforeWrite / BeforeLinkCustom / BeforeAuthenticateCustom: istemcinin display_name, avatar_url, profile koleksiyonu yazımı kapalı mı, atlatma yolu var mı.
+Kısa bulgu listesi: diff satırı, önem, öneri. Son satır VERDICT: PASS ya da VERDICT: FAIL. Türkçe.

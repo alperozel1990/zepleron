@@ -1,0 +1,167 @@
+{
+ "run": "20261211-125452-review-a578",
+ "run_dir": "/data/data/com.termux/files/home/.aiteam/runs/20261211-125452-review-a578",
+ "lead": "user",
+ "pattern": "review",
+ "author": "claude",
+ "reviewers": [
+  {
+   "name": "rev1",
+   "role": "reviewer",
+   "mate": "claude",
+   "status": "ok",
+   "data": {
+    "verdict": "REVISE",
+    "summary": "Dar güvenlik incelemesini diff üzerinden yaptım, ama dalın ucunu açamadım. Çalışma ağacı 'portal' dalında ve buradaki portal/server/zp.js ile build.sh A1 öncesi sürüm. profil-a1-zp ucu (69b5527) yalnız paketli git nesnelerinde duruyor. Bu yüzden build.sh'nin vendor/names.js'yi ekleyip eklemediğini ve test_profil.mjs'yi göremedim.\n\n(1) JWT: başlıkta alg sabit RS256, kid ortamdan geliyor. Anahtar ya da kid yoksa belirteç üretilmiyor, gerekli işlevler yoksa hata dönüyor. base64url dolgusuz, imza girdisi header.payload. aud izin listesinden, exp en çok 300 sn, jti uuidv4. K2 kontrolü (zpHesap) var. name yalnız profil/ad'dan geliyor ve zpAdKayip ile adın hâlâ tutulduğu kontrol ediliyor. Doğru.\n\n(2) names yazımı version '*' ya da okunan sürüme koşullu, devralma da sürüme koşullu. Profil yazımı başarısız olursa ad until=now ile hemen bırakılıyor. profil/* ve ad/* nesneleri istemci tarafından yazılamıyor (zpBeforeWrite yalnız 'save'e izin veriyor, permissionWrite=0). Discord bağı yalnız sunucunun yazdığı profil/bag ile sayılıyor. Ayrılmış önekler hem link hem authenticate kancasında reddediliyor.\n\n(3) K9: rl/<scope> tek nesne, sürüme koşullu yazılıyor, 4 denemeden sonra ve okuma hatasında kapalı başarısız oluyor. Doğru.\n\n(4) UpdateAccount'ta displayName/avatarUrl tamamen kapalı, 'profile' koleksiyonu kapalı.\n\nKalan riskler:\n- İmzanın gerçek bir JWKS'e karşı doğrulandığına dair kanıt yok: goja'da rsaSha256Hash'in ikili dönüşü bozulabilir.\n- ctx.clientIp'e dayanan IP sınırları ve rl nesnesi sayısı, X-Forwarded-For sahteciliğine açık olabilir.\n- Eski serbest metin takma adlar ad#KOD biçimini taklit edebilir.\n- Google ile girişte Nakama display_name/avatar_url'u yeniden yazabilir.\n- Bazı küçük yarış ve yetim kayıt durumları var.\n\nHiçbiri doğrudan hesap ele geçirme değil, ama imza doğrulaması ve IP anahtarı yayından önce kapatılmalı.\n\nVERDICT: FAIL",
+    "findings": [
+     {
+      "severity": "medium",
+      "file": "portal/server/zp.js",
+      "line": 1924,
+      "title": "zpJwtRs256: rsaSha256Hash çıktısının base64UrlEncode'a ikili-güvenli geçtiği doğrulanmadı; zp_game_token koşulsuz kayıtlı",
+      "evidence": "nk.base64UrlEncode(nk.rsaSha256Hash(input, pem), false). Bazı Nakama sürümlerinde rsaSha256Hash, Go string(bytes) olarak dönüyor. goja geçersiz UTF-8 baytlarını U+FFFD'ye çeviriyor, bu durumda base64 bozuk bir imza üretir. Yorumdaki 'STAGE: verify ... before zp_game_token is opened' notu var, ama RPC initializer.registerRpc('zp_game_token') ile koşulsuz kaydediliyor ve yalnız ortam değişkenleriyle açılıyor. Diff'te gerçek bir açık anahtarla imza doğrulayan bir test yok. Ayrıca rsaSha256Hash'in PKCS#1 mi PKCS#8 mi beklediği belirtilmemiş.",
+      "suggested_fix": "test_profil.mjs'ye (ya da sunucuda bir duman testine) bilinen bir RSA anahtarıyla üretilen belirteci JWKS/açık anahtarla jose ile doğrulayan bir adım ekleyin. Çıktı ArrayBuffer değilse belirteç üretmeyin. RPC kaydını ayrı bir ZP_GAME_TOKEN_ON bayrağına bağlayın. Beklenen PEM biçimini belgeleyin."
+     },
+     {
+      "severity": "medium",
+      "file": "portal/server/zp.js",
+      "line": 1716,
+      "title": "IP tabanlı K9 sınırları istemcinin kontrol ettiği clientIp'e dayanıyor: atlatma ve sınırsız rl/<scope> nesnesi",
+      "evidence": "zpLimitKalici(nk, 'nc:ip:' + (ctx.clientIp || '?'), ...) ve zpProfileSet içindeki 'pn:ip:' (günde IP başına 20 ad). Nakama ctx.clientIp'i X-Forwarded-For'un ilk girdisinden alıyor. Ters vekil başlığı üzerine yazmıyor, sona ekliyorsa istemci her istekte farklı IP uydurabilir. Bu durumda (a) ad istifleme sınırı aşılır, (b) her uydurma IP için ZP_SYSTEM altında yeni ve kalıcı bir rl nesnesi yazılır, nesne sayısı sınırsız büyür, (c) kurbanın IP kovası doldurularak '?' ya da paylaşılan IP üzerinden DoS yapılabilir. Anonim cihaz hesabı kolay açıldığı için kullanıcı başına sınır da zayıf.",
+      "suggested_fix": "Vekilin X-Forwarded-For'u üzerine yazdığını (Caddy/nginx: X-Forwarded-For $remote_addr) doğrulayın. IPv6'yı /64'e indirgeyin, '?' durumunda kapalı başarısız olun. rl nesneleri için süre dolunca temizleme ya da yalnız kullanıcı kapsamlı kalıcı sınır + node-local IP sınırı kullanın."
+     },
+     {
+      "severity": "medium",
+      "file": "portal/server/zp.js",
+      "line": 136,
+      "title": "socNameCheck/SOC_NAME_* bağımlılığı bu ağaçta doğrulanamadı; eksikse tüm herkese açık listeler kırılır",
+      "evidence": "zpAdGosterilir → socNameCheck(base), zpAdNeden → SOC_NAME_MIN, zpOneri → socNameDefault. Çalışma ağacındaki portal/server/build.sh yalnız 'cp zp.js build/zp.js' yapıyor ve vendor/names.js'yi başa eklemiyor. Hedef daldaki build.sh değişmediyse zpPublicNames içinde ReferenceError oluşur: skor listeleri ve zp_top hata verir, ad RPC'leri çalışmaz.",
+      "suggested_fix": "profil-a1-zp'deki build.sh'nin vendor/names.js'yi zp.js'nin önüne eklediğini ve node --check'in birleşik dosyada çalıştığını doğrulayın. Birleşik build/zp.js'de typeof socNameCheck === 'function' denetleyen bir test ekleyin."
+     },
+     {
+      "severity": "low",
+      "file": "portal/server/zp.js",
+      "line": 140,
+      "title": "Eski (A1 öncesi) serbest metin takma ad ad#KOD biçimini taklit edebilir",
+      "evidence": "zpAdGosterilir: /^(.+)#([A-HJ-NP-Z2-9]{8})$/ eşleşirse yalnız taban ad socNameCheck'ten geçiriliyor. Eski zpBeforeUpdateAccount '#' karakterine izin veriyordu (32 karaktere kadar). Canlı sürümde bugün 'Ahmet#K7M2P9QX' adını kaydeden biri, A1'den sonra aynı ad#kod'u alan gerçek bir kullanıcıyla listelerde aynı görünür. Kodun o hesaba ait olduğu (zp_kod/<KOD>.uid) kontrol edilmiyor.",
+      "suggested_fix": "'#KOD' biçimindeki adları yalnız zp_kod/<KOD>.uid === o.userId ise ya da profil/ad'daki ad#kod ile birebir eşleşiyorsa gösterin. Bunun dışında '#' içeren eski adları gizleyin."
+     },
+     {
+      "severity": "low",
+      "file": "portal/server/zp.js",
+      "line": 335,
+      "title": "Google ile giriş/bağlama display_name ve avatar_url'u zp_profile_set dışında yeniden yazabilir",
+      "evidence": "zpBeforeUpdateAccount yalnız /v2/account PUT'u kapatıyor. Nakama AuthenticateGoogle/LinkGoogle, Google profilindeki ad ve fotoğraf farklıysa display_name ve avatar_url'u günceller. Bu yüzden 'yalnız zp_profile_set yazar' ilkesi bozulur: ad#kod Google adıyla, zp://av/ ise Google fotoğrafıyla değişir. Herkese açık listeler ad/takma kullandığı ve GetUsers kendine sınırlı olduğu için etki düşük. Ancak istemci display_name gösteriyorsa gerçek ad sızabilir ve zpAvatarId '' döner.",
+      "suggested_fix": "Google için AfterAuthenticate/AfterLink kancasında profil/ad'dan display_name'i ve önceki zp://av/ avatarını geri yazın. Ya da istemcinin display_name/avatar_url'a hiç dayanmadığından emin olun."
+     },
+     {
+      "severity": "low",
+      "file": "portal/server/zp.js",
+      "line": 1845,
+      "title": "Devralmadan sonra profil yazımı başarısız olursa eski misafirin adı hemen herkese açılıyor",
+      "evidence": "zpAdAl başka bir misafirin adını devralıyor ve zpAdEskiTemizle eski sahibin ad/takma ve display_name'ini temizliyor. Ardından profil yazımı çakışmadan başarısız olursa zpAdBirakKey(..., now, now) adı uid=yeni_kullanıcı, until=now ile bırakıyor. Eski sahip adı kaybediyor ama devralma tamamlanmıyor. Ayrıca zpAdDevralinir, gorulme'yi sürümsüz okuyor: eski sahip aynı anda dönerse ad yine de devralınabilir (dar bir pencere).",
+      "suggested_fix": "Devralma durumunda profil yazımı başarısız olursa names kaydını eski değerine (rec.value) sürüm koşullu geri yazın. Kabul edilebilir bir yarış olarak belgelemek de yeterli olabilir."
+     },
+     {
+      "severity": "low",
+      "file": "portal/server/zp.js",
+      "line": 1766,
+      "title": "zpAdSifirla profil yazımı başarısız olsa da ad/takma ve display_name'i siliyor; zpKodAl yetim kod bırakabilir",
+      "evidence": "zpAdSifirla içindeki storageWrite catch'e düşerse storageDelete(ad/takma) ve accountUpdateId(display '') yine çalışıyor. Profil eşzamanlı olarak yeni bir adla yazıldıysa bu adın herkese açık hali bir sonraki zp_profile_get'e kadar kaybolur. zpProfileSet'te ilk adda zpKodAl zp_kod/<KOD> yazıyor, profil yazımı başarısız olursa kod yetim kalıyor.",
+      "suggested_fix": "Sıfırlama yazılamazsa (catch) temizliği atlayın. Profil yazımı başarısız olduğunda ve kod yeni alınmışsa zp_kod/<KOD>'u silin."
+     }
+    ],
+    "confidence": 0.6
+   },
+   "error": "",
+   "violations": [],
+   "seconds": 346.4,
+   "cost_usd": 0.6119842,
+   "tokens": 13046,
+   "raw": "/data/data/com.termux/files/home/.aiteam/runs/20261211-125452-review-a578/rev1"
+  }
+ ],
+ "verdict": "REVISE",
+ "findings": [
+  {
+   "severity": "medium",
+   "file": "portal/server/zp.js",
+   "line": 1924,
+   "title": "zpJwtRs256: rsaSha256Hash çıktısının base64UrlEncode'a ikili-güvenli geçtiği doğrulanmadı; zp_game_token koşulsuz kayıtlı",
+   "evidence": "nk.base64UrlEncode(nk.rsaSha256Hash(input, pem), false). Bazı Nakama sürümlerinde rsaSha256Hash, Go string(bytes) olarak dönüyor. goja geçersiz UTF-8 baytlarını U+FFFD'ye çeviriyor, bu durumda base64 bozuk bir imza üretir. Yorumdaki 'STAGE: verify ... before zp_game_token is opened' notu var, ama RPC initializer.registerRpc('zp_game_token') ile koşulsuz kaydediliyor ve yalnız ortam değişkenleriyle açılıyor. Diff'te gerçek bir açık anahtarla imza doğrulayan bir test yok. Ayrıca rsaSha256Hash'in PKCS#1 mi PKCS#8 mi beklediği belirtilmemiş.",
+   "suggested_fix": "test_profil.mjs'ye (ya da sunucuda bir duman testine) bilinen bir RSA anahtarıyla üretilen belirteci JWKS/açık anahtarla jose ile doğrulayan bir adım ekleyin. Çıktı ArrayBuffer değilse belirteç üretmeyin. RPC kaydını ayrı bir ZP_GAME_TOKEN_ON bayrağına bağlayın. Beklenen PEM biçimini belgeleyin.",
+   "found_by": [
+    "claude"
+   ]
+  },
+  {
+   "severity": "medium",
+   "file": "portal/server/zp.js",
+   "line": 1716,
+   "title": "IP tabanlı K9 sınırları istemcinin kontrol ettiği clientIp'e dayanıyor: atlatma ve sınırsız rl/<scope> nesnesi",
+   "evidence": "zpLimitKalici(nk, 'nc:ip:' + (ctx.clientIp || '?'), ...) ve zpProfileSet içindeki 'pn:ip:' (günde IP başına 20 ad). Nakama ctx.clientIp'i X-Forwarded-For'un ilk girdisinden alıyor. Ters vekil başlığı üzerine yazmıyor, sona ekliyorsa istemci her istekte farklı IP uydurabilir. Bu durumda (a) ad istifleme sınırı aşılır, (b) her uydurma IP için ZP_SYSTEM altında yeni ve kalıcı bir rl nesnesi yazılır, nesne sayısı sınırsız büyür, (c) kurbanın IP kovası doldurularak '?' ya da paylaşılan IP üzerinden DoS yapılabilir. Anonim cihaz hesabı kolay açıldığı için kullanıcı başına sınır da zayıf.",
+   "suggested_fix": "Vekilin X-Forwarded-For'u üzerine yazdığını (Caddy/nginx: X-Forwarded-For $remote_addr) doğrulayın. IPv6'yı /64'e indirgeyin, '?' durumunda kapalı başarısız olun. rl nesneleri için süre dolunca temizleme ya da yalnız kullanıcı kapsamlı kalıcı sınır + node-local IP sınırı kullanın.",
+   "found_by": [
+    "claude"
+   ]
+  },
+  {
+   "severity": "medium",
+   "file": "portal/server/zp.js",
+   "line": 136,
+   "title": "socNameCheck/SOC_NAME_* bağımlılığı bu ağaçta doğrulanamadı; eksikse tüm herkese açık listeler kırılır",
+   "evidence": "zpAdGosterilir → socNameCheck(base), zpAdNeden → SOC_NAME_MIN, zpOneri → socNameDefault. Çalışma ağacındaki portal/server/build.sh yalnız 'cp zp.js build/zp.js' yapıyor ve vendor/names.js'yi başa eklemiyor. Hedef daldaki build.sh değişmediyse zpPublicNames içinde ReferenceError oluşur: skor listeleri ve zp_top hata verir, ad RPC'leri çalışmaz.",
+   "suggested_fix": "profil-a1-zp'deki build.sh'nin vendor/names.js'yi zp.js'nin önüne eklediğini ve node --check'in birleşik dosyada çalıştığını doğrulayın. Birleşik build/zp.js'de typeof socNameCheck === 'function' denetleyen bir test ekleyin.",
+   "found_by": [
+    "claude"
+   ]
+  },
+  {
+   "severity": "low",
+   "file": "portal/server/zp.js",
+   "line": 140,
+   "title": "Eski (A1 öncesi) serbest metin takma ad ad#KOD biçimini taklit edebilir",
+   "evidence": "zpAdGosterilir: /^(.+)#([A-HJ-NP-Z2-9]{8})$/ eşleşirse yalnız taban ad socNameCheck'ten geçiriliyor. Eski zpBeforeUpdateAccount '#' karakterine izin veriyordu (32 karaktere kadar). Canlı sürümde bugün 'Ahmet#K7M2P9QX' adını kaydeden biri, A1'den sonra aynı ad#kod'u alan gerçek bir kullanıcıyla listelerde aynı görünür. Kodun o hesaba ait olduğu (zp_kod/<KOD>.uid) kontrol edilmiyor.",
+   "suggested_fix": "'#KOD' biçimindeki adları yalnız zp_kod/<KOD>.uid === o.userId ise ya da profil/ad'daki ad#kod ile birebir eşleşiyorsa gösterin. Bunun dışında '#' içeren eski adları gizleyin.",
+   "found_by": [
+    "claude"
+   ]
+  },
+  {
+   "severity": "low",
+   "file": "portal/server/zp.js",
+   "line": 335,
+   "title": "Google ile giriş/bağlama display_name ve avatar_url'u zp_profile_set dışında yeniden yazabilir",
+   "evidence": "zpBeforeUpdateAccount yalnız /v2/account PUT'u kapatıyor. Nakama AuthenticateGoogle/LinkGoogle, Google profilindeki ad ve fotoğraf farklıysa display_name ve avatar_url'u günceller. Bu yüzden 'yalnız zp_profile_set yazar' ilkesi bozulur: ad#kod Google adıyla, zp://av/ ise Google fotoğrafıyla değişir. Herkese açık listeler ad/takma kullandığı ve GetUsers kendine sınırlı olduğu için etki düşük. Ancak istemci display_name gösteriyorsa gerçek ad sızabilir ve zpAvatarId '' döner.",
+   "suggested_fix": "Google için AfterAuthenticate/AfterLink kancasında profil/ad'dan display_name'i ve önceki zp://av/ avatarını geri yazın. Ya da istemcinin display_name/avatar_url'a hiç dayanmadığından emin olun.",
+   "found_by": [
+    "claude"
+   ]
+  },
+  {
+   "severity": "low",
+   "file": "portal/server/zp.js",
+   "line": 1845,
+   "title": "Devralmadan sonra profil yazımı başarısız olursa eski misafirin adı hemen herkese açılıyor",
+   "evidence": "zpAdAl başka bir misafirin adını devralıyor ve zpAdEskiTemizle eski sahibin ad/takma ve display_name'ini temizliyor. Ardından profil yazımı çakışmadan başarısız olursa zpAdBirakKey(..., now, now) adı uid=yeni_kullanıcı, until=now ile bırakıyor. Eski sahip adı kaybediyor ama devralma tamamlanmıyor. Ayrıca zpAdDevralinir, gorulme'yi sürümsüz okuyor: eski sahip aynı anda dönerse ad yine de devralınabilir (dar bir pencere).",
+   "suggested_fix": "Devralma durumunda profil yazımı başarısız olursa names kaydını eski değerine (rec.value) sürüm koşullu geri yazın. Kabul edilebilir bir yarış olarak belgelemek de yeterli olabilir.",
+   "found_by": [
+    "claude"
+   ]
+  },
+  {
+   "severity": "low",
+   "file": "portal/server/zp.js",
+   "line": 1766,
+   "title": "zpAdSifirla profil yazımı başarısız olsa da ad/takma ve display_name'i siliyor; zpKodAl yetim kod bırakabilir",
+   "evidence": "zpAdSifirla içindeki storageWrite catch'e düşerse storageDelete(ad/takma) ve accountUpdateId(display '') yine çalışıyor. Profil eşzamanlı olarak yeni bir adla yazıldıysa bu adın herkese açık hali bir sonraki zp_profile_get'e kadar kaybolur. zpProfileSet'te ilk adda zpKodAl zp_kod/<KOD> yazıyor, profil yazımı başarısız olursa kod yetim kalıyor.",
+   "suggested_fix": "Sıfırlama yazılamazsa (catch) temizliği atlayın. Profil yazımı başarısız olduğunda ve kod yeni alınmışsa zp_kod/<KOD>'u silin.",
+   "found_by": [
+    "claude"
+   ]
+  }
+ ],
+ "reviewer_verdicts": [
+  "REVISE"
+ ]
+}

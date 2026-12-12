@@ -1,0 +1,511 @@
+diff --git a/portal/server/zp.js b/portal/server/zp.js
+index 444cca9..52d1dd1 100644
+--- a/portal/server/zp.js
++++ b/portal/server/zp.js
+@@ -38,15 +38,8 @@ function zpBeforeWrite(ctx, logger, nk, req) {
+   if (objs.length > 4) throw zpFail('too many objects', 3);
+   for (var i = 0; i < objs.length; i++) {
+     var o = objs[i];
+-    if (o.collection === 'profile') {   // avatar picture: {"data":"data:image/(png|jpeg|webp);base64,..."} ≤32 KB
+-      if (o.key !== 'avatar' || typeof o.value !== 'string' || o.value.length > ZP_AVATAR_MAX) throw zpFail('avatar too large', 3);
+-      var av = JSON.parse(o.value);
+-      if (!av || typeof av.data !== 'string' || !/^data:image\/(png|jpeg|webp);base64,[A-Za-z0-9+\/=]+$/.test(av.data)) throw zpFail('bad avatar', 3);
+-      // ZPG-1 #8: owner only until the score UI shows avatars (ZP_AVATAR_ACIK=1: public, others see it next to the name)
+-      o.permissionRead = zpAvatarAcik(ctx) ? 2 : 1;
+-      o.permissionWrite = 1;
+-      continue;
+-    }
++    // Profil A1 (K8): picture upload closed; avatars are preset ids set through zp_profile_set.
++    if (o.collection === 'profile') throw zpFail('avatar upload closed', 7);
+     if (o.collection !== 'save') throw zpFail('collection not allowed', 7);
+     zpGame(o.key);
+     if (typeof o.value !== 'string' || o.value.length > ZP_SAVE_MAX) throw zpFail('save too large', 3);
+@@ -136,10 +129,20 @@ function zpPublicNames(nk, ids) {
+   var seen = {}, req = [], out = {};
+   for (var i = 0; i < ids.length; i++) if (!seen[ids[i]]) { seen[ids[i]] = true; req.push({ collection: 'ad', key: 'takma', userId: ids[i] }); }
+   if (!req.length) return out;
+-  nk.storageRead(req).forEach(function (o) { if (o.value && typeof o.value.name === 'string') out[o.userId] = o.value.name; });
++  nk.storageRead(req).forEach(function (o) { if (o.value && zpAdGosterilir(o.value.name)) out[o.userId] = o.value.name; });
+   return out;
+ }
+ 
++// Profil A1 (security review): lists show a public name only if it passes the shared name filter. A1 names are 'ad#KOD';
++// nicknames saved before A1 (free text, <= 32 chars) are shown only when they pass socNameCheck too, otherwise the list
++// shows its anonymous placeholder. Checked on every read: no migration, no cron.
++function zpAdGosterilir(name) {
++  if (typeof name !== 'string' || !name) return false;
++  var m = /^(.+)#([A-HJ-NP-Z2-9]{8})$/.exec(name), base = m ? m[1] : name;
++  var r = socNameCheck(base);
++  return !!(r && r.ok && r.name === base);
++}
++
+ // T55 S1: Nakama's native APIs would let any session look up other players: GET /v2/user (display_name, avatar_url =
+ // the Google name/photo) and the leaderboard list (owner ids to feed it). Nothing in the portal or the games uses them
+ // (they use /v2/account and our RPCs), so: users may look up only themselves, and our boards are read only through
+@@ -189,6 +192,7 @@ function zpDeleteAccount(ctx, logger, nk, payload) {
+     nk.sqlExec("DELETE FROM leaderboard_record WHERE owner_id = $1 AND (leaderboard_id LIKE 'lb\\_%' OR leaderboard_id LIKE 'lbg\\_%' OR leaderboard_id LIKE 'lbh\\_%')", [ctx.userId]);
+   } catch (e) { logger.warn('zp_delete_account: past records: %s', e && e.message); }
+   try { nk.sqlExec('DELETE FROM studio_event WHERE user_id = $1', [ctx.userId]); } catch (e) { /* no studio table yet */ }
++  zpAdBirak(nk, ctx.userId);   // Profil A1: the name stays reserved 30 days (no free rename by delete + new account)
+   // Progress objects (C3/C5) by name as well: accountDeleteId removes the user's storage too, this does not depend on it.
+   var mine = [['xp', 'merged'], ['xp', 'total'], ['gorev', 'gun'], ['stats', 'all'], ['ad', 'takma']].concat(ZP_WEB_GAMES.map(function (g) { return ['stats', g]; }));
+   try { nk.storageDelete(mine.map(function (x) { return { collection: x[0], key: x[1], userId: ctx.userId }; })); } catch (e) { logger.warn('delete: progress objects: %s', e && e.message); }
+@@ -328,21 +332,8 @@ function zpEntitlements(ctx, logger, nk, payload) {
+ // profile/avatar) | https URL (Google picture) ≤512.
+ function zpBeforeUpdateAccount(ctx, logger, nk, req) {
+   zpLimit(nk, 'acct:' + ctx.userId, 20, 3600);
+-  if (req.displayName != null) {
+-    // control chars, soft hyphen, bidi marks/overrides/isolates and zero-width chars (spoofing in public lists)
+-    var n = String(req.displayName).replace(/[\u0000-\u001f\u007f­؜​-‏‪-‮⁠⁦-⁩﻿]/g, '').trim();
+-    if (n.length > 32) throw zpFail('name too long', 3);
+-    req.displayName = n;
+-    // The name the player chose here is the only one public lists show (ad/takma). Nakama also fills display_name
+-    // from Google on sign-in/link; that one never reaches a leaderboard. '' = no public name (anonymous label).
+-    var mark = { collection: 'ad', key: 'takma', userId: ctx.userId };
+-    if (n) { mark.value = { name: n }; mark.permissionRead = 0; mark.permissionWrite = 0; nk.storageWrite([mark]); }
+-    else nk.storageDelete([mark]);
+-  }
+-  if (req.avatarUrl != null) {
+-    var a = String(req.avatarUrl);
+-    if (a && a !== 'zp://profile' && !/^https:\/\/[^\s"'<>]{1,500}$/.test(a)) throw zpFail('bad avatar url', 3);
+-  }
++  // Profil A1 (K5/K8): the name (filtered, unique, ad#kod) and the avatar (preset id) are written by zp_profile_set only.
++  if (req.displayName != null || req.avatarUrl != null) throw zpFail('use zp_profile_set', 7);
+   return req;
+ }
+ 
+@@ -362,6 +353,7 @@ function zpStatsBump(ctx, logger, nk, payload) {
+   var p = JSON.parse(payload || '{}'), game = zpGame(p.game), now = Date.now();
+   if (game === 'all') throw zpFail('bad game id', 3);   // 'all' is the totals object, not a game
+   if (p.event !== 'play_start' && p.event !== 'play_end') throw zpFail('bad event', 3);
++  zpGorulme(nk, ctx.userId, now);   // Profil A1: last visit for the 90-day guest name rule
+   var out;
+   try { zpRetry(function () { out = zpStatsApply(nk, ctx.userId, game, p.event, now); }, logger, 'zp_stats_bump ' + game + ' ' + p.event); }
+   catch (e) {
+@@ -384,7 +376,7 @@ function zpStatsBump(ctx, logger, nk, payload) {
+ //   ad/takma        {name}: the nickname saved through the account update, the only name public lists show
+ //                   (read/write 0; set in zpBeforeUpdateAccount)
+ // "Usta" (top 10 of a game) is left out until the C4 leaderboards are live.
+-var ZP_WEB_GAMES = ['burnnotice', 'dicedecks', 'quiver', 'buynumbers', 'snowyslide', 'aspava'];   // games.json status "web" (test_zp.mjs checks)
++var ZP_WEB_GAMES = ['burnnotice', 'dicedecks', 'rideordie', 'quiver', 'buynumbers', 'snowyslide', 'aspava', 'prensesinyolu', 'mermeriplik'];   // games.json status "web" (test_zp.mjs checks)
+ var ZP_TZ_MS = 3 * 3600 * 1000;   // Europe/Istanbul is UTC+3 all year (no DST since 2016); goja has no time zone data
+ var ZP_DAYS_MAX = 366;
+ var ZP_XP_GAME = 20;
+@@ -1541,5 +1533,417 @@ function zpInitModule(ctx, logger, nk, initializer) {
+   initializer.registerBeforeGetUsers(zpBeforeGetUsers);
+   initializer.registerBeforeListLeaderboardRecords(zpBeforeListLb);
+   initializer.registerBeforeListLeaderboardRecordsAroundOwner(zpBeforeListLb);
++  initializer.registerBeforeLinkCustom(zpBeforeLinkCustom);            // Profil A1: reserved custom id prefixes
++  initializer.registerBeforeAuthenticateCustom(zpBeforeAuthCustom);
++  initializer.registerRpc('zp_name_check', zpNameCheck);        // Profil A1
++  initializer.registerRpc('zp_profile_get', zpProfileGet);
++  initializer.registerRpc('zp_profile_set', zpProfileSet);
++  initializer.registerRpc('zp_game_token', zpGameToken);
+   logger.info('zepleron portal module loaded');
+ }
++
++
++// ---- Profil A1 (studio-ops docs/platform/zepleron-kayit-plani.md 1b; standard K1 K2 K5 K8 K9) ----
++// Name: studio-platform server/social/names.js (vendor/names.js, put in front of this file by build.sh): 3-16 chars,
++// filtered, unique network-wide by socNameKey. Storage:
++//   names/<socNameKey>   system  {uid, ad, until?}   until: released name, reserved for its old owner until then
++//   zp_kod/<KOD>         system  {uid}               8-char code, once per account, never changes
++//   profil/ad            user    {ad, kod, key, ilk_at, son_degisim, degisim, onceki_key, onceki_until}  (server-written)
++//   zp_aud/list          user    {auds:[...]}        games that got a game token (K4: account.deleted goes to them)
++//   rl/<scope>           system  {slot, n, until}    persistent rate limit (K9), one object per scope (a new window overwrites it)
++// Display name = ad#kod (K5; the random username stays). First name and the first rename are free, then one rename per
++// 30 days (network wide). Owner decisions still open (16+ declaration, minimum play time before a name, freeing names of
++// long-inactive guests): zpAdOnKosul() is the one place for them.
++var ZP_OYUNLAR = ["burnnotice", "dicedecks", "rideordie", "quiver", "buynumbers", "snowyslide", "aspava", "prensesinyolu", "mermeriplik"];   // = portal/games.json ids (test_profil.mjs checks)
++var ZP_AD_GUN = 30 * 86400000;
++var ZP_AD_SURE = 300;                  // owner 2026-12-07: a guest picks a name after 5 min of server-measured play
++var ZP_AD_BOS_GUN = 90 * 86400000;     // owner 2026-12-07: a guest's name is free after 90 days without a visit
++var ZP_GORULME_ARALIK = 20 * 3600000;  // profil/gorulme is written at most about once a day
++var ZP_KOD_ABC = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
++var ZP_AVATAR_ID = /^[0-5]-[0-5]-[0-9]$/;   // shape-face-colour of the portal's SVG avatar (portal.js SHAPES / FACES / COLORS)
++var ZP_TOKEN_TTL = 300;
++var ZP_XP_GAME = 20, ZP_XP_MIN = 1, ZP_MAX_LEVEL = 10000;   // = site/assets/portal/ilerleme.js
++
++// K9: fixed-window counter in storage (survives restarts, shared by all nodes). Any storage error → refuse (fail closed).
++function zpLimitKalici(nk, scope, max, windowSec) {
++  // one object per scope, rl/<scope> = {slot, n}: a new window overwrites it (version-conditional), so counters never
++  // pile up, whatever the call pattern (denetçi b2fd329 #2). Any storage error → refuse (fail closed).
++  var slot = Math.floor(Date.now() / 1000 / windowSec);
++  for (var i = 0; i < 4; i++) {
++    var cur;
++    try { cur = nk.storageRead([{ collection: 'rl', key: scope, userId: ZP_SYSTEM }]); } catch (e) { throw zpFail('rate limiter unavailable', 14); }
++    var v = cur.length ? cur[0].value : null, n = v && v.slot === slot ? (v.n | 0) : 0;
++    if (n >= max) throw zpFail('too many requests', 8);
++    try {
++      nk.storageWrite([{ collection: 'rl', key: scope, userId: ZP_SYSTEM, value: { slot: slot, n: n + 1, until: (slot + 1) * windowSec },
++        version: cur.length ? cur[0].version : '*', permissionRead: 0, permissionWrite: 0 }]);
++      return;
++    } catch (e) { /* another request won this version: read again */ }
++  }
++  throw zpFail('rate limiter unavailable', 14);
++}
++
++// K2: the account exists and is not disabled; else 401-style refusal.
++function zpHesap(nk, uid) {
++  var a;
++  try { a = nk.accountGetId(uid); } catch (e) { throw zpFail('account not found', 16); }
++  if (!a || !a.user || (a.disableTime && a.disableTime > 0)) throw zpFail('account not found', 16);
++  return a;
++}
++
++// Owner decisions (kayit-plani "Sahip kararı isteyenler" 6 and 7) go here; nothing is enforced yet.
++// Linked account: Google (Nakama google_id) or Discord. Discord counts ONLY through the server-written mark profil/bag
++// {discord} (written by the Discord link RPC, Aşama 2b); a client-chosen custom id never counts (denetçi b2fd329 #1).
++// Linked: no play-time rule, the name is never taken over.
++function zpBagli(nk, acct) {
++  var u = (acct && acct.user) || {}, d = false;
++  try {
++    var r = nk.storageRead([{ collection: 'profil', key: 'bag', userId: u.userId || u.id }]);
++    d = !!(r.length && r[0].value && r[0].value.discord && r[0].permissionWrite === 0);
++  } catch (e) { d = false; }
++  return { google: !!u.googleId, discord: d };
++}
++function zpBagliMi(nk, acct) { var b = zpBagli(nk, acct); return b.google || b.discord; }
++
++// Client custom ids (link or sign-in): allow-list ^[A-Za-z0-9_-]{6,128}$ (no spaces, zero-width chars or ':'), and no
++// prefix zp keeps for itself. 'dc_' is Aşama 2b's Discord id (origin/zp-guvenlik: custom id 'dc_<discord id>', set only by
++// its ticket-checked hooks): refused now so nobody can claim a Discord identity before that ships. No live client uses
++// custom ids on zp today (checked 2026-12-08: portal, games, BTN uses its own server).
++var ZP_CUSTOM_OK = /^[A-Za-z0-9_-]{6,128}$/;
++var ZP_CUSTOM_AYRILMIS = /^(dc_|discord|zp|google|apple|steam|zepleron)/i;
++function zpCustomKontrol(id) {
++  id = String(id == null ? '' : id);
++  if (!ZP_CUSTOM_OK.test(id)) throw zpFail('custom id not allowed', 3);
++  if (ZP_CUSTOM_AYRILMIS.test(id)) throw zpFail('custom id prefix reserved', 7);
++}
++function zpBeforeLinkCustom(ctx, logger, nk, req) { zpCustomKontrol(req && req.id); return req; }
++function zpBeforeAuthCustom(ctx, logger, nk, req) { zpCustomKontrol(req && req.account && req.account.id); return req; }
++
++// Last visit (server-written, owner-invisible): profil/gorulme {at}, at most about once a day. A guest's name is free
++// after 90 days without one (zpAdDevralinir). Called from the RPCs a returning player uses (stats, profile, token).
++function zpGorulme(nk, uid, now) {
++  try {
++    var r = nk.storageRead([{ collection: 'profil', key: 'gorulme', userId: uid }]);
++    if (r.length && now - (r[0].value.at || 0) < ZP_GORULME_ARALIK) return;
++    nk.storageWrite([{ collection: 'profil', key: 'gorulme', userId: uid, value: { at: now }, permissionRead: 0, permissionWrite: 0 }]);
++  } catch (e) { /* a missed mark only delays nothing: the next call writes it */ }
++}
++
++function zpSaniye(nk, uid) {   // server-measured play time in total (stats/all, written by zp_stats_bump)
++  var r = nk.storageRead([{ collection: 'stats', key: 'all', userId: uid }]);
++  return r.length ? Math.max(0, Number(r[0].value.seconds) || 0) : 0;
++}
++
++// {yas_onay, sure_ok, sure_kalan, bagli}: what a name needs (owner decisions 2026-12-07: 16+, 5 min of play for guests).
++function zpAdKosul(nk, uid, acct, v) {
++  var bagli = zpBagliMi(nk, acct), sn = bagli ? ZP_AD_SURE : zpSaniye(nk, uid);
++  return { yas_onay: !!(v && v.yas_onay), sure_ok: bagli || sn >= ZP_AD_SURE, sure_kalan: Math.max(0, ZP_AD_SURE - sn), bagli: bagli };
++}
++
++// Rules before a name is taken: 16+ declaration (once, stored with its time), 5 min of play unless linked.
++function zpAdOnKosul(nk, uid, acct, v, p) {
++  if (!(v && v.yas_onay) && p.yas_onay !== true) throw zpFail('yas', 3);
++  if (!zpAdKosul(nk, uid, acct, v).sure_ok) throw zpFail('sure', 3);
++}
++
++// A name held by an unlinked guest who has not come back for 90 days can be taken (no cron: checked when someone wants
++// it). A linked owner's name is never taken; a deleted owner's name follows its own 'until' reservation.
++function zpAdDevralinir(nk, rec, now) {
++  if (!rec || rec.value.until) return false;
++  var owner = rec.value.uid, acct;
++  try { acct = nk.accountGetId(owner); } catch (e) { return false; }   // unknown: keep (deletion sets 'until' itself)
++  if (!acct || zpBagliMi(nk, acct)) return false;
++  var seen = 0;
++  try {
++    var g = nk.storageRead([{ collection: 'profil', key: 'gorulme', userId: owner }, { collection: 'profil', key: 'ad', userId: owner }]);
++    g.forEach(function (o) { seen = Math.max(seen, o.key === 'gorulme' ? (o.value.at || 0) : Math.max(o.value.son_degisim || 0, o.value.ilk_at || 0)); });
++  } catch (e) { return false; }
++  return seen > 0 && now - seen > ZP_AD_BOS_GUN;
++}
++
++// The caller lost the name: profil/ad keeps code, 16+ declaration and history but no name (a first name again, free);
++// the public name and display name are cleared. Returns the new value; sets prof.sifir to the new version for the caller.
++function zpAdSifirla(nk, uid, prof, now) {
++  var v = prof.value, yeni = {};
++  for (var k in v) yeni[k] = v[k];
++  yeni.ad = ''; yeni.key = ''; yeni.serbest_at = now; yeni.degisim = 0; yeni.son_degisim = 0;
++  try {
++    var w = nk.storageWrite([{ collection: 'profil', key: 'ad', userId: uid, value: yeni, version: prof.version, permissionRead: 1, permissionWrite: 0 }]);
++    prof.sifir = (w && w[0] && w[0].version) || '';
++    if (!prof.sifir) { var rb = nk.storageRead([{ collection: 'profil', key: 'ad', userId: uid }]); prof.sifir = rb.length ? rb[0].version : prof.version; }
++  } catch (e) { prof.sifir = prof.version; }   // reset not written: the next write stays conditional on what was read
++  try { nk.storageDelete([{ collection: 'ad', key: 'takma', userId: uid }]); } catch (e) { /* none */ }
++  try { nk.accountUpdateId(uid, null, '', null, null, null, null, null); } catch (e) { /* display name stays until the next name */ }
++  return yeni;
++}
++
++// Server side of a takeover: the old owner's ad/takma (only if it still shows this name) and display_name are cleared.
++function zpAdEskiTemizle(nk, oldUid, ad) {
++  try {
++    var t = nk.storageRead([{ collection: 'ad', key: 'takma', userId: oldUid }]);
++    if (t.length && t[0].value && String(t[0].value.name || '').indexOf(ad + '#') === 0) nk.storageDelete([{ collection: 'ad', key: 'takma', userId: oldUid }]);
++  } catch (e) { /* the old owner's next visit resets it */ }
++  try {
++    var a = nk.accountGetId(oldUid), dn = a && a.user && a.user.displayName;
++    if (dn && String(dn).indexOf(ad + '#') === 0) nk.accountUpdateId(oldUid, null, '', null, null, null, null, null);
++  } catch (e) { /* idem */ }
++}
++
++// The caller's profile name was taken over (90-day rule): names/<key> belongs to someone else now.
++function zpAdKayip(nk, uid, v) {
++  if (!v || !v.ad || !v.key) return false;
++  var rec = zpAdKayit(nk, v.key);
++  return !!rec && rec.value.uid !== uid;
++}
++
++// {ad, key} of an acceptable name, or {neden}: kisa|uzun|karakter|rezerve|uygunsuz|kisisel. All from names.js
++// (error order length -> chars -> personal -> reserved -> bad_word; e-mail / link fail as chars, 7+ digit runs as personal).
++function zpAdNeden(raw) {
++  var s = String(raw == null ? '' : raw);
++  var r = socNameCheck(s);
++  if (!r.ok) {
++    if (r.error === 'length') return { neden: Array.from(s.trim()).length < SOC_NAME_MIN ? 'kisa' : 'uzun' };
++    return { neden: ({ chars: 'karakter', reserved: 'rezerve', bad_word: 'uygunsuz', personal: 'kisisel' })[r.error] || 'uygunsuz' };
++  }
++  return { ad: r.name, key: r.key };
++}
++
++function zpAdKayit(nk, key) {
++  var r = nk.storageRead([{ collection: 'names', key: key, userId: ZP_SYSTEM }]);
++  return r.length ? r[0] : null;
++}
++
++function zpAdMusait(rec, uid, now, nk) {
++  return !rec || rec.value.uid === uid || (rec.value.until && rec.value.until < now) || (!!nk && zpAdDevralinir(nk, rec, now));
++}
++
++function zpProfil(nk, uid) {
++  var r = nk.storageRead([{ collection: 'profil', key: 'ad', userId: uid }]);
++  return r.length ? r[0] : null;
++}
++
++function zpAdHakki(v, now) {   // {ucretsiz, sonraki}: the next rename is free / possible from (ISO) on
++  if (!v || !(v.degisim > 0)) return { ucretsiz: true, sonraki: null };
++  var t = v.son_degisim + ZP_AD_GUN;
++  return { ucretsiz: false, sonraki: t > now ? new Date(t).toISOString() : null };
++}
++
++// Up to 3 free names like the wanted one (name + 2 digits) or a default name.
++function zpOneri(nk, uid, ad, lang, now) {
++  var out = [], base = Array.from(ad || '').slice(0, SOC_NAME_MAX - 2).join('');
++  for (var i = 0; i < 6 && out.length < 3; i++) {
++    var c = (base && i < 4) ? base + String(10 + Math.floor(Math.random() * 90)) : socNameDefault(Math.random, lang === 'en' ? 'en' : 'tr');
++    var k = zpAdNeden(c);
++    if (k.neden || out.indexOf(k.ad) >= 0) continue;
++    if (zpAdMusait(zpAdKayit(nk, k.key), uid, now, nk)) out.push(k.ad);
++  }
++  return out;
++}
++
++// {ad, lang?} → {ok, musait, neden, oneri[]}; writes and reserves nothing (zp_profile_set checks again).
++function zpNameCheck(ctx, logger, nk, payload) {
++  if (!ctx.userId) throw zpFail('login required', 16);
++  zpLimitKalici(nk, 'nc:u:' + ctx.userId, 30, 60);
++  zpLimitKalici(nk, 'nc:ip:' + (ctx.clientIp || '?'), 60, 60);
++  var p = JSON.parse(payload || '{}'), now = Date.now(), k = zpAdNeden(p.ad);
++  var out = function (musait, neden, oneri) { return JSON.stringify({ ok: true, musait: musait, neden: neden, oneri: oneri || [] }); };
++  if (k.neden) return out(false, k.neden, k.neden === 'kisa' || k.neden === 'uzun' || k.neden === 'karakter' ? [] : zpOneri(nk, ctx.userId, '', p.lang, now));
++  var prof = zpProfil(nk, ctx.userId);
++  if (prof && prof.value.ad === k.ad) return out(false, 'ayni');
++  if (!zpAdMusait(zpAdKayit(nk, k.key), ctx.userId, now, nk)) return out(false, 'alinmis', zpOneri(nk, ctx.userId, k.ad, p.lang, now));
++  return out(true, '');
++}
++
++function zpKodAl(nk, uid) {
++  for (var i = 0; i < 6; i++) {
++    // 8 bytes of a v4 UUID (crypto random in Nakama), each mod 32 (256 = 8 x 32: no bias)
++    var hex = String(nk.uuidv4()).replace(/-/g, ''), kod = '';
++    for (var j = 0; j < 8; j++) kod += ZP_KOD_ABC.charAt(parseInt(hex.substr(j * 2, 2), 16) % 32);
++    try {
++      nk.storageWrite([{ collection: 'zp_kod', key: kod, userId: ZP_SYSTEM, value: { uid: uid }, version: '*', permissionRead: 0, permissionWrite: 0 }]);
++      return kod;
++    } catch (e) { /* taken: draw again */ }
++  }
++  throw zpFail('could not make a code', 13);
++}
++
++// Takes names/<key> for uid: absent → only-if-absent write; own or released (until passed) → overwrite that version.
++function zpAdAl(nk, uid, k, now) {
++  var rec = zpAdKayit(nk, k.key);
++  if (!zpAdMusait(rec, uid, now, nk)) throw zpFail('alinmis', 3);
++  try {
++    nk.storageWrite([{ collection: 'names', key: k.key, userId: ZP_SYSTEM, value: { uid: uid, ad: k.ad },
++      version: rec ? rec.version : '*', permissionRead: 0, permissionWrite: 0 }]);
++  } catch (e) { throw zpFail('alinmis', 3); }   // lost a race
++  // taken over from another (90-day guest) owner: clear that owner's public name now, not on their next visit, so two
++  // players never show the same name in lists (security review). Their profile is reset by zpAdSifirla when they return.
++  if (rec && rec.value.uid !== uid && !rec.value.until) zpAdEskiTemizle(nk, rec.value.uid, rec.value.ad);
++}
++
++// Marks names/<key> (still uid's) as released: reserved for uid until `until` (default now + 30 days; now = free at once).
++function zpAdBirakKey(nk, uid, key, ad, now, until) {
++  if (!key) return;
++  var rec = zpAdKayit(nk, key);
++  if (!rec || rec.value.uid !== uid) return;
++  try {
++    nk.storageWrite([{ collection: 'names', key: key, userId: ZP_SYSTEM, value: { uid: uid, ad: rec.value.ad || ad, until: until != null ? until : now + ZP_AD_GUN },
++      version: rec.version, permissionRead: 0, permissionWrite: 0 }]);
++  } catch (e) { /* changed meanwhile: leave it */ }
++}
++
++// Account deletion: the name stays reserved 30 days for nobody else; the code is freed.
++function zpAdBirak(nk, uid) {
++  try {
++    var prof = zpProfil(nk, uid);
++    if (!prof) return;
++    zpAdBirakKey(nk, uid, prof.value.key, prof.value.ad, Date.now());
++    if (prof.value.kod) nk.storageDelete([{ collection: 'zp_kod', key: prof.value.kod, userId: ZP_SYSTEM }]);
++  } catch (e) { /* deletion goes on */ }
++}
++
++function zpAvatarId(acct) {
++  var u = (acct && acct.user) || {}, a = String(u.avatarUrl || '');
++  return a.indexOf('zp://av/') === 0 && ZP_AVATAR_ID.test(a.slice(8)) ? a.slice(8) : '';
++}
++
++// {ad?, avatar?} → {ok, ad, kod, display, avatar, ad_hakki}
++function zpProfileSet(ctx, logger, nk, payload) {
++  if (!ctx.userId) throw zpFail('login required', 16);
++  var uid = ctx.userId, now = Date.now();
++  zpLimitKalici(nk, 'ps:u:' + uid, 10, 3600);
++  var p = JSON.parse(payload || '{}');
++  if (p.ad == null && p.avatar == null) throw zpFail('nothing to change', 3);
++  var acct = zpHesap(nk, uid);
++  var avatar = null;
++  if (p.avatar != null) {
++    if (typeof p.avatar !== 'string' || !ZP_AVATAR_ID.test(p.avatar)) throw zpFail('avatar', 3);
++    avatar = p.avatar;
++  }
++  var prof = zpProfil(nk, uid), v = prof ? prof.value : null, display = null;
++  zpGorulme(nk, uid, now);
++  if (v && zpAdKayip(nk, uid, v)) v = zpAdSifirla(nk, uid, prof, now);   // taken over (90 days): a first name again
++  if (p.ad != null) {
++    zpAdOnKosul(nk, uid, acct, v, p);
++    var k = zpAdNeden(p.ad);
++    if (k.neden) throw zpFail(k.neden, 3);
++    if (v && v.ad === k.ad) throw zpFail('ayni', 3);
++    var kozmetik = !!(v && v.key === k.key);              // same name, other spelling (case / accents): no new reservation, no rename count
++    var ilk = !v || !v.ad;
++    if (!kozmetik && !ilk && zpAdHakki(v, now).sonraki) throw zpFail('cooldown', 3);
++    if (!kozmetik) {
++      zpLimitKalici(nk, 'pn:ip:' + (ctx.clientIp || '?'), 20, 86400);   // name hoarding: at most 20 new names per IP and day
++      zpAdAl(nk, uid, k, now);
++    }
++    var kod = (v && v.kod) || zpKodAl(nk, uid);
++    var yeni = { ad: k.ad, kod: kod, key: k.key, ilk_at: (v && v.ilk_at) || now,
++      son_degisim: (ilk || kozmetik) ? ((v && v.son_degisim) || 0) : now,
++      degisim: (v && v.degisim || 0) + ((ilk || kozmetik) ? 0 : 1),
++      onceki_key: (!ilk && !kozmetik) ? v.key : (v && v.onceki_key) || '', onceki_until: (!ilk && !kozmetik) ? now + ZP_AD_GUN : (v && v.onceki_until) || 0,
++      yas_onay: true, onay_at: (v && v.yas_onay && v.onay_at) || now };
++    try {
++      nk.storageWrite([{ collection: 'profil', key: 'ad', userId: uid, value: yeni, version: !prof ? '*' : (prof.sifir !== undefined ? prof.sifir : prof.version), permissionRead: 1, permissionWrite: 0 }]);
++    } catch (e) {   // a parallel change of the same account: give the just-taken name back at once
++      if (!kozmetik) zpAdBirakKey(nk, uid, k.key, k.ad, now, now);
++      throw zpFail('busy, try again', 10);
++    }
++    display = yeni.ad + '#' + yeni.kod;
++    // public lists (leaderboards, zp_skor_liste, zp_lb_records) show only ad/takma: the network name ad#kod from now on.
++    // A failed write here is repaired by the next zp_profile_get (zpTakmaOnar), the profile being the source of truth.
++    zpTakmaOnar(nk, uid, yeni, true);
++    if (!ilk && !kozmetik) zpAdBirakKey(nk, uid, v.key, v.ad, now);
++    v = yeni;
++  }
++  nk.accountUpdateId(uid, null, display, null, null, null, avatar != null ? 'zp://av/' + avatar : null, null);
++  return JSON.stringify({ ok: true, ad: v ? v.ad : '', kod: v ? v.kod : '', display: v && v.ad ? v.ad + '#' + v.kod : '',
++    avatar: avatar != null ? avatar : zpAvatarId(acct), ad_hakki: zpAdHakki(v, now) });
++}
++
++// ad/takma follows profil/ad: rewritten when it differs (or is missing) and the profile holds a name.
++function zpTakmaOnar(nk, uid, v, kesin) {
++  if (!v || !v.ad || !v.kod) return;
++  var want = v.ad + '#' + v.kod;
++  try {
++    if (!kesin) {
++      var r = nk.storageRead([{ collection: 'ad', key: 'takma', userId: uid }]);
++      if (r.length && r[0].value && r[0].value.name === want) return;
++    }
++    nk.storageWrite([{ collection: 'ad', key: 'takma', userId: uid, value: { name: want }, permissionRead: 0, permissionWrite: 0 }]);
++  } catch (e) { /* the next zp_profile_get tries again */ }
++}
++
++function zpSeviye(xp) {
++  var need = function (n) { return 50 * n * (n - 1); };
++  xp = Math.min(Math.max(0, Math.floor(xp || 0)), need(ZP_MAX_LEVEL));
++  var n = Math.min(ZP_MAX_LEVEL, Math.max(1, Math.floor((1 + Math.sqrt(1 + 0.08 * xp)) / 2)));
++  while (n < ZP_MAX_LEVEL && need(n + 1) <= xp) n++;
++  while (n > 1 && need(n) > xp) n--;
++  return { n: n, xp: xp, from: need(n), to: need(n + 1) };
++}
++
++// {} → {ad, kod, display, avatar, level, games[], bagli, ad_hakki}. No e-mail, Google name or photo. Level from the
++// server-measured seconds only (plays can be inflated); games limited to the portal's own list.
++function zpProfileGet(ctx, logger, nk, payload) {
++  if (!ctx.userId) throw zpFail('login required', 16);
++  var uid = ctx.userId, now = Date.now();
++  zpLimitKalici(nk, 'pg:u:' + uid, 60, 60);
++  var acct = zpHesap(nk, uid), prof = zpProfil(nk, uid), v = prof ? prof.value : null, serbest = false;
++  zpGorulme(nk, uid, now);
++  if (v && zpAdKayip(nk, uid, v)) { v = zpAdSifirla(nk, uid, prof, now); serbest = true; }
++  else zpTakmaOnar(nk, uid, v, false);   // a lost ad/takma write of zp_profile_set is repaired here
++  var st = {};
++  nk.storageRead(ZP_OYUNLAR.map(function (g) { return { collection: 'stats', key: g, userId: uid }; }))
++    .forEach(function (o) { st[o.key] = o.value || {}; });
++  var games = [], xp = 0;
++  ZP_OYUNLAR.forEach(function (g) {
++    var x = st[g];
++    if (!x) return;
++    var sec = Math.max(0, Number(x.seconds) || 0);
++    games.push({ id: g, plays: Math.max(0, x.plays | 0), seconds: sec, last_played: x.last_played || '' });
++    xp += ZP_XP_GAME + ZP_XP_MIN * Math.floor(sec / 60);
++  });
++  return JSON.stringify({ ad: v ? v.ad : '', kod: v ? v.kod : '', display: v && v.ad ? v.ad + '#' + v.kod : '',
++    avatar: zpAvatarId(acct), level: zpSeviye(xp), games: games,
++    bagli: zpBagli(nk, acct), ad_hakki: zpAdHakki(v, now), kosul: zpAdKosul(nk, uid, acct, v), ad_serbest: serbest || !!(v && v.serbest_at && !v.ad) });
++}
++
++// K1: RS256 JWT with kid in the header (nk.jwtGenerate cannot set a header field). No fallback: a runtime without
++// rsaSha256Hash / base64UrlEncode gets no token (a kid-less token would not match the JWKS). STAGE: verify the
++// signature against https://api.zepleron.com/.well-known/jwks.json before zp_game_token is opened.
++function zpJwtRs256(nk, pem, kid, claims) {
++  if (typeof nk.rsaSha256Hash !== 'function' || typeof nk.base64UrlEncode !== 'function') throw zpFail('jwt runtime', 13);
++  var input = nk.base64UrlEncode(JSON.stringify({ alg: 'RS256', typ: 'JWT', kid: kid }), false) + '.' +
++    nk.base64UrlEncode(JSON.stringify(claims), false);
++  return input + '.' + nk.base64UrlEncode(nk.rsaSha256Hash(input, pem), false);
++}
++
++function zpAudKaydet(nk, uid, aud) {
++  try {
++    var r = nk.storageRead([{ collection: 'zp_aud', key: 'list', userId: uid }]);
++    var list = r.length ? (r[0].value.auds || []) : [];
++    if (list.indexOf(aud) >= 0) return;
++    list.push(aud);
++    nk.storageWrite([{ collection: 'zp_aud', key: 'list', userId: uid, value: { auds: list }, permissionRead: 1, permissionWrite: 0 }]);
++  } catch (e) { /* the list is for K4 deletion notices; a miss is retried on the next token */ }
++}
++
++// {aud} → {token}: iss, aud, sub, jti, iat, exp (≤5 min), name (= ad#kod, public). Key and kid from the runtime env
++// (ZP_GAME_TOKEN_KEY PEM, ZP_GAME_TOKEN_KID); audiences ZP_TOKEN_AUDS (comma separated, default rideordie).
++function zpGameToken(ctx, logger, nk, payload) {
++  if (!ctx.userId) throw zpFail('login required', 16);
++  var uid = ctx.userId, env = ctx.env || {};
++  zpLimitKalici(nk, 'gt:u:' + uid, 30, 60);
++  var p = JSON.parse(payload || '{}'), aud = String(p.aud || '');
++  var auds = String(env.ZP_TOKEN_AUDS || 'rideordie').split(',').map(function (x) { return x.trim(); }).filter(Boolean);
++  if (auds.indexOf(aud) < 0) throw zpFail('bad aud', 3);
++  var pem = String(env.ZP_GAME_TOKEN_KEY || ''), kid = String(env.ZP_GAME_TOKEN_KID || '');
++  if (!pem || !kid) throw zpFail('game token not configured', 12);
++  var acct = zpHesap(nk, uid);   // K2: a deleted / disabled account gets no token
++  var now = Math.floor(Date.now() / 1000);
++  var claims = { iss: 'api.zepleron.com', aud: aud, sub: uid, jti: nk.uuidv4(), iat: now, exp: now + ZP_TOKEN_TTL };
++  var prof = zpProfil(nk, uid), v = prof ? prof.value : null;   // K1: only the filtered network name, never displayName
++  if (v && v.ad && v.kod && !zpAdKayip(nk, uid, v)) claims.name = v.ad + '#' + v.kod;
++  zpGorulme(nk, uid, now * 1000);
++  var token = zpJwtRs256(nk, pem, kid, claims);
++  zpAudKaydet(nk, uid, aud);
++  return JSON.stringify({ token: token });
++}
