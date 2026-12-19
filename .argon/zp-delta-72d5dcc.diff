@@ -1,0 +1,53 @@
+diff --git a/portal/server/zp.js b/portal/server/zp.js
+index 52d1dd1..71e336c 100644
+--- a/portal/server/zp.js
++++ b/portal/server/zp.js
+@@ -129,16 +129,22 @@ function zpPublicNames(nk, ids) {
+   var seen = {}, req = [], out = {};
+   for (var i = 0; i < ids.length; i++) if (!seen[ids[i]]) { seen[ids[i]] = true; req.push({ collection: 'ad', key: 'takma', userId: ids[i] }); }
+   if (!req.length) return out;
+-  nk.storageRead(req).forEach(function (o) { if (o.value && zpAdGosterilir(o.value.name)) out[o.userId] = o.value.name; });
++  // the owners' profil/ad (server-written) decides whether an 'ad#KOD' really is their A1 name
++  var prof = {};
++  try { nk.storageRead(req.map(function (q) { return { collection: 'profil', key: 'ad', userId: q.userId }; }))
++    .forEach(function (o) { prof[o.userId] = o.value; }); } catch (e) { prof = {}; }
++  nk.storageRead(req).forEach(function (o) { if (o.value && zpAdGosterilir(o.value.name, prof[o.userId])) out[o.userId] = o.value.name; });
+   return out;
+ }
+ 
+-// Profil A1 (security review): lists show a public name only if it passes the shared name filter. A1 names are 'ad#KOD';
+-// nicknames saved before A1 (free text, <= 32 chars) are shown only when they pass socNameCheck too, otherwise the list
+-// shows its anonymous placeholder. Checked on every read: no migration, no cron.
+-function zpAdGosterilir(name) {
++// Profil A1 (security review): lists show a public name only if it passes the shared name filter. 'ad#KOD' counts as an
++// A1 name only when the owner's profil/ad holds exactly that ad and kod (a pre-A1 free-text nickname cannot pose as one);
++// anything else is checked whole, so a '#' in it hides it. Checked on every read: no migration, no cron.
++function zpAdGosterilir(name, prof) {
+   if (typeof name !== 'string' || !name) return false;
+-  var m = /^(.+)#([A-HJ-NP-Z2-9]{8})$/.exec(name), base = m ? m[1] : name;
++  var m = /^(.+)#([A-HJ-NP-Z2-9]{8})$/.exec(name);
++  var a1 = !!(m && prof && prof.ad === m[1] && prof.kod === m[2]);
++  var base = a1 ? m[1] : name;
+   var r = socNameCheck(base);
+   return !!(r && r.ok && r.name === base);
+ }
+@@ -1667,13 +1673,17 @@ function zpAdSifirla(nk, uid, prof, now) {
+   var v = prof.value, yeni = {};
+   for (var k in v) yeni[k] = v[k];
+   yeni.ad = ''; yeni.key = ''; yeni.serbest_at = now; yeni.degisim = 0; yeni.son_degisim = 0;
++  var yazildi = false;
+   try {
+     var w = nk.storageWrite([{ collection: 'profil', key: 'ad', userId: uid, value: yeni, version: prof.version, permissionRead: 1, permissionWrite: 0 }]);
+     prof.sifir = (w && w[0] && w[0].version) || '';
+     if (!prof.sifir) { var rb = nk.storageRead([{ collection: 'profil', key: 'ad', userId: uid }]); prof.sifir = rb.length ? rb[0].version : prof.version; }
++    yazildi = true;
+   } catch (e) { prof.sifir = prof.version; }   // reset not written: the next write stays conditional on what was read
+-  try { nk.storageDelete([{ collection: 'ad', key: 'takma', userId: uid }]); } catch (e) { /* none */ }
+-  try { nk.accountUpdateId(uid, null, '', null, null, null, null, null); } catch (e) { /* display name stays until the next name */ }
++  if (yazildi) {   // public name and display name are cleared only once the profile says so (clean review #7)
++    try { nk.storageDelete([{ collection: 'ad', key: 'takma', userId: uid }]); } catch (e) { /* none */ }
++    try { nk.accountUpdateId(uid, null, '', null, null, null, null, null); } catch (e) { /* display name stays until the next name */ }
++  }
+   return yeni;
+ }
+ 

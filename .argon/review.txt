@@ -1,0 +1,28 @@
+{
+ "run": "20261207-231640-review-6296",
+ "run_dir": "/data/data/com.termux/files/home/.aiteam/runs/20261207-231640-review-6296",
+ "lead": "user",
+ "pattern": "review",
+ "author": "claude",
+ "reviewers": [
+  {
+   "name": "rev1",
+   "role": "reviewer",
+   "mate": "gemini",
+   "status": "failed",
+   "data": null,
+   "error": "gemini output is not JSON: ",
+   "violations": [],
+   "seconds": 7.3,
+   "cost_usd": null,
+   "tokens": null,
+   "raw": "/data/data/com.termux/files/home/.aiteam/runs/20261207-231640-review-6296/rev1"
+  }
+ ],
+ "verdict": "SKIPPED_FAILED",
+ "findings": [],
+ "reviewer_verdicts": [
+  "SKIPPED_FAILED"
+ ]
+}
+rc=0
