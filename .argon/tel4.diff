@@ -1,0 +1,134 @@
+diff --git a/docs/tel.md b/docs/tel.md
+index db08e493..111ed3f7 100644
+--- a/docs/tel.md
++++ b/docs/tel.md
+@@ -85,22 +85,39 @@ The paths below assume the site is again in /var/www/zepleron with autopull; if
+    ```sh
+    useradd --system --no-create-home --shell /usr/sbin/nologin zptel
+    ```
+-   Confirm the `zptel` group exists. Copy tel.py and the three `zepleron-tel*` units from this branch to the
+-   server's `/var/www/zepleron/portal/server/` before merging. Leave the existing olay files alone.
+-3. Install and check the service:
++   Confirm the `zptel` group exists. Copy tel.py and the three `zepleron-tel*` units from this branch to a new root-only
++   directory on the server (`K` below). The repository in `/var/www/zepleron` belongs to www-data, so nothing is run from there: tel.py runs
++   from root's own copy in `/usr/local/lib/zepleron/`. Leave the existing olay files alone.
++   ```sh
++   # first on the phone or PC, from the audited commit: the expected sums
++   for f in tel.py zepleron-tel.service zepleron-tel-bakim.service zepleron-tel-bakim.timer; do
++     git show <commit>:portal/server/$f | sha256sum | sed "s/-$/$f/"; done
++   # on the server, as root:
++   K=/root/zepleron-tel
++   install -d -o root -g root -m 755 /usr/local/lib/zepleron
++   install -o root -g root -m 644 $K/tel.py /usr/local/lib/zepleron/
++   install -o root -g root -m 644 $K/zepleron-tel.service $K/zepleron-tel-bakim.service $K/zepleron-tel-bakim.timer /etc/systemd/system/
++   # the INSTALLED copies must have the expected sums; if not, stop and run none of them
++   sha256sum /usr/local/lib/zepleron/tel.py /etc/systemd/system/zepleron-tel*
++   # owner and write permission, with every parent directory: the last line must be CLEAN; on STOP run none of them
++   ok=1; for p in /usr/local/lib/zepleron/tel.py /etc/systemd/system/zepleron-tel.service /etc/systemd/system/zepleron-tel-bakim.{service,timer}; do
++     while :; do
++       set -- $(stat -c '%u:%g %a' "$p"); [ "$1" = 0:0 ] && [ $((0$2 & 022)) = 0 ] || { ok=0; echo "? $p $*"; }
++       [ "$p" = / ] && break; p=$(dirname "$p"); done; done; [ $ok = 1 ] && echo CLEAN || echo STOP
++   ```
++   **Updates are manual:** autopull changes only the repository, never `/usr/local/lib/zepleron` or the units. After a change to tel.py repeat
++   this step with the new sums, then `systemctl restart zepleron-tel`.
++3. Start and check the service:
+    First check that port 8789 is free: `ss -ltn | grep 8789` prints nothing. Otherwise set TEL_PORT and change both nginx lines.
+    ```sh
+-   install -m 644 /var/www/zepleron/portal/server/zepleron-tel.service /etc/systemd/system/
+    systemctl daemon-reload
+    systemd-analyze verify /etc/systemd/system/zepleron-tel.service
+    systemctl enable --now zepleron-tel.service
+    systemctl status zepleron-tel.service
+    ```
+    Systemd creates the state directory for `zptel`. No export key is needed to start; export remains closed.
+-4. Install the daily maintenance unit and timer:
++4. Start the daily maintenance timer (installed in step 2):
+    ```sh
+-   install -m 644 /var/www/zepleron/portal/server/zepleron-tel-bakim.service /etc/systemd/system/
+-   install -m 644 /var/www/zepleron/portal/server/zepleron-tel-bakim.timer /etc/systemd/system/
+    systemctl daemon-reload
+    systemd-analyze verify /etc/systemd/system/zepleron-tel-bakim.service /etc/systemd/system/zepleron-tel-bakim.timer
+    systemctl enable --now zepleron-tel-bakim.timer
+@@ -167,7 +184,7 @@ n=c.Counter()
+ for l in open(sys.argv[1]): n[json.loads(l)["pid"]]+=len(l)
+ print(len(n),"visits"); [print(b,p) for p,b in n.most_common(10)]' "$D.jsonl"
+ # few pids: remove each one, the service keeps running
+-sudo -u zptel /usr/bin/python3 -I /var/www/zepleron/portal/server/tel.py sil <pid>
++sudo -u zptel /usr/bin/python3 -I /usr/local/lib/zepleron/tel.py sil <pid>
+ # many pids: drop the whole day file
+ systemctl stop zepleron-tel && rm "$D.jsonl"
+ # both ways end with a restart: it recounts the day and directory quotas
+@@ -222,13 +239,13 @@ curl -H "Authorization: Bearer $TEL_EXPORT_KEY" 'http://127.0.0.1:8789/api/tel/v
+ 
+ Delete a visit, including gzip files, without stopping the service:
+ ```sh
+-sudo -u zptel /usr/bin/python3 -I /var/www/zepleron/portal/server/tel.py sil 00000000000000000000000000000000
++sudo -u zptel /usr/bin/python3 -I /usr/local/lib/zepleron/tel.py sil 00000000000000000000000000000000
+ ```
+ Output is `removed_packets changed_files`. No match is success (exit 0); a bad pid is exit 2. **Exit 1 = the deletion is
+ not complete**: a file named on stderr could not be read and may still hold the visit. Do not tell the player it is done; look at the
+ file (delete the whole day if it cannot be repaired) and run `sil` again. Delete the test visit
+ after checks. A live client can send new packets with that pid after deletion; turn off diagnostics first.
+-Run maintenance manually with `sudo -u zptel /usr/bin/python3 -I /var/www/zepleron/portal/server/tel.py bakim`.
++Run maintenance manually with `sudo -u zptel /usr/bin/python3 -I /usr/local/lib/zepleron/tel.py bakim`.
+ Its output is `compressed_days deleted_files removed_temps`.
+ 
+ ## Rollback
+diff --git a/portal/server/test_tel.py b/portal/server/test_tel.py
+index 7dae95f3..b313513a 100644
+--- a/portal/server/test_tel.py
++++ b/portal/server/test_tel.py
+@@ -633,6 +633,14 @@ class TelemetryTests(unittest.TestCase):
+         self.assertFalse(expired.exists())
+         self.assertEqual(out.getvalue(), '0 1 0\n')
+ 
++    def test_units_run_roots_copy(self):
++        for unit in ('zepleron-tel.service', 'zepleron-tel-bakim.service'):
++            lines = [x for x in (ROOT / 'portal/server' / unit).read_text().splitlines() if not x.startswith('#')]
++            start = [x for x in lines if x.startswith('ExecStart=')]
++            self.assertEqual(len(start), 1)
++            self.assertIn(' -I /usr/local/lib/zepleron/tel.py', start[0])
++            self.assertFalse([x for x in lines if '/var/www' in x])        # www-data can write there
++
+     def test_sil_with_concurrent_service(self):
+         self.post(packet())
+         other = packet()
+diff --git a/portal/server/zepleron-tel-bakim.service b/portal/server/zepleron-tel-bakim.service
+index 17f53fd0..c4314522 100644
+--- a/portal/server/zepleron-tel-bakim.service
++++ b/portal/server/zepleron-tel-bakim.service
+@@ -1,4 +1,5 @@
+ # Compress past days, delete days that are 90 or more days old (tel.py bakim; docs/tel.md). Never sees the export key.
++# tel.py is root's own copy, not the one in /var/www: www-data can write there and would reach the measurement data as zptel.
+ [Unit]
+ Description=Zepleron packet telemetry: compression and retention
+ After=network.target
+@@ -7,7 +8,7 @@ After=network.target
+ Type=oneshot
+ User=zptel
+ Group=zptel
+-ExecStart=/usr/bin/python3 -I /var/www/zepleron/portal/server/tel.py bakim
++ExecStart=/usr/bin/python3 -I /usr/local/lib/zepleron/tel.py bakim
+ Environment=TEL_DIR=/var/lib/zepleron/tel
+ StateDirectory=zepleron/tel
+ StateDirectoryMode=0750
+diff --git a/portal/server/zepleron-tel.service b/portal/server/zepleron-tel.service
+index 61f40c73..707b68c7 100644
+--- a/portal/server/zepleron-tel.service
++++ b/portal/server/zepleron-tel.service
+@@ -1,5 +1,6 @@
+ # Packet telemetry (portal/server/tel.py). Install, rollback, retention: docs/tel.md. Own user zptel, data /var/lib/zepleron/tel (0750).
+ # Export key: /etc/zepleron/tel.env (root:root 0600, one line TEL_EXPORT_KEY=...); without it export answers 401 to everyone.
++# tel.py is root's own copy, not the one in /var/www: www-data can write there and would reach the measurement data as zptel.
+ [Unit]
+ Description=Zepleron packet telemetry
+ After=network.target
+@@ -7,7 +8,7 @@ After=network.target
+ [Service]
+ User=zptel
+ Group=zptel
+-ExecStart=/usr/bin/python3 -I /var/www/zepleron/portal/server/tel.py
++ExecStart=/usr/bin/python3 -I /usr/local/lib/zepleron/tel.py
+ Environment=TEL_DIR=/var/lib/zepleron/tel
+ EnvironmentFile=-/etc/zepleron/tel.env
+ StateDirectory=zepleron/tel

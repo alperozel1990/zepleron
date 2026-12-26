@@ -1,0 +1,406 @@
+diff --git a/portal/server/profil_a1_stage_notlari.md b/portal/server/profil_a1_stage_notlari.md
+index 90558cbc..ad0ed33e 100644
+--- a/portal/server/profil_a1_stage_notlari.md
++++ b/portal/server/profil_a1_stage_notlari.md
+@@ -34,3 +34,9 @@ Birleşik dal: `profil-a1-zp` = profil-a1 + canlı zp soyu (origin/zp-avatar 36d
+    bu iki kanca o kancalarla BİRLEŞTİRİLMELİ (bilet geçerliyse `dc_` serbest, değilse ret) — üzerine yazılırsa `dc_` koruması kalkar.
+    Discord bağı `zpBagli`'de bugün yalnız sunucu işareti `profil/bag {discord}` ile tanınır; 2b `dc_` custom id'yi de saymak isterse
+    yalnız biletle konmuş olanı saymalı.
++
++## zp-silme: stage'de bakılacaklar (çevrimdışı test gerçek Nakama'yı kanıtlamaz)
++1. Ad al, iki kez değiştir (`names/` kayıtları), hesabı sil: `SELECT collection, key FROM storage WHERE value::text LIKE '%<uid>%' OR key LIKE '%<uid>%'` 0 satır; ad kaydında `uid` boş, `until` dolu.
++2. `zp_pyolu_supur` çağrısı: günlükte `cleanup: … names deleted …`, `cleanup of …` uyarısı yok (sistem kullanıcısıyla `storageList` ve imleç, `users` sorgusu, sürümlü `storageDelete`).
++3. `zp_supur/durum` kaydı ve ziyaret başına en çok 10 dakikada bir çalıştığı.
++4. `names` + `zp_kod` satır sayısı ve silme çağrısının süresi (silme bu iki koleksiyonda `uid` arar).
+diff --git a/portal/server/test_profil.mjs b/portal/server/test_profil.mjs
+index 4ef6584d..230b2f10 100644
+--- a/portal/server/test_profil.mjs
++++ b/portal/server/test_profil.mjs
+@@ -19,13 +19,33 @@ function makeNk() {
+     for (const o of objs) db.set(k(o), { collection: o.collection, key: o.key, userId: o.userId || SYS, value: JSON.parse(JSON.stringify(o.value)), version: 'v' + (++ver), permissionRead: o.permissionRead, permissionWrite: o.permissionWrite });
+     return [];
+   };
+-  nk.storageDelete = (ids) => ids.forEach((i) => db.delete(k(i)));
++  nk.storageDelete = (ids) => {
++    if (nk.fail.sil && ids.some(nk.fail.sil)) throw new Error('db down');
++    for (const i of ids) { const cur = db.get(k(i)); if (i.version && (!cur || cur.version !== i.version)) throw new Error('storage delete rejected - version check failed'); }
++    ids.forEach((i) => db.delete(k(i))); };
++  // pages by key; the cursor is the last key given (like Nakama's keyset cursor), a cursor it did not make is refused
++  nk.storageList = (u, c, limit, cursor) => {
++    if (!(limit >= 1 && limit <= 100)) throw new Error('limit must be 1-100');
++    if (cursor && !cursor.startsWith('c:')) throw new Error('invalid cursor');
++    const all = [...db.values()].filter((o) => o.collection === c && o.userId === u).sort((a, b) => (a.key < b.key ? -1 : 1)).filter((o) => !cursor || o.key > cursor.slice(2));
++    const objects = all.slice(0, limit).map((o) => ({ ...o, value: JSON.parse(JSON.stringify(o.value)) }));
++    nk.listed.push(c + ':' + objects.length);
++    return { objects, cursor: all.length > limit ? 'c:' + objects[limit - 1].key : '' }; };
++  nk.listed = [];
+   nk.accountGetId = (id) => { const a = accounts.get(id); if (!a) throw new Error('account not found'); return { user: { ...a }, disableTime: a.disableTime || 0 }; };
+   nk.accountUpdateId = (id, un, dn, tz, loc, lang, av) => { const a = accounts.get(id); if (dn != null) a.displayName = dn; if (av != null) a.avatarUrl = av; };
+-  nk.accountDeleteId = (id) => accounts.delete(id);
++  nk.accountDeleteId = (id) => { if (nk.fail.hesap) throw new Error('db down'); accounts.delete(id); for (const [x, o] of [...db]) if (o.userId === id) db.delete(x); };
+   nk.uuidv4 = () => crypto.randomUUID();
+   nk.localcacheGet = () => 0; nk.localcachePut = () => {};
+-  nk.sqlQuery = () => []; nk.sqlExec = () => {}; nk.leaderboardRecordDelete = () => {};
++  nk.sqlQuery = (q, a) => {
++    if (nk.fail.sql) throw new Error('sql down');
++    if (/^SELECT id FROM leaderboard WHERE/.test(q)) return [];
++    if (/^SELECT DISTINCT r\.leaderboard_id/.test(q)) return [];
++    if (/^SELECT id::text AS id FROM users WHERE id IN \(\$1(, \$\d+)*\)$/.test(q)) { if ((q.match(/\$/g) || []).length !== a.length) throw new Error('args'); return a.filter((x) => accounts.has(x)).map((id) => ({ id })); }
++    if (q === "SELECT collection, key FROM storage WHERE collection IN ('names', 'zp_kod') AND user_id = $1 AND value->>'uid' = $2")
++      return [...db.values()].filter((o) => ['names', 'zp_kod'].includes(o.collection) && o.userId === a[0] && o.value.uid === a[1]).map((o) => ({ collection: o.collection, key: o.key }));
++    throw new Error('fake nk: unknown SQL ' + q); };
++  nk.sqlExec = () => {}; nk.leaderboardRecordDelete = () => {};
+   nk.base64UrlEncode = (x) => Buffer.from(typeof x === 'string' ? Buffer.from(x, 'utf8') : new Uint8Array(x)).toString('base64url');
+   nk.rsaSha256Hash = (input, pem) => { const sig = crypto.sign('sha256', Buffer.from(input, 'utf8'), pem); return sig.buffer.slice(sig.byteOffset, sig.byteOffset + sig.length); };
+   // default test players have 10 min of server-measured play (owner rule: 5 min before a name); opts.sure = seconds
+@@ -343,5 +363,100 @@ nk.fail.read = false;
+   check('profil XP = rozet ucu XP (eski oyun dahil, aynı kaynak)', pr && rz && pr.level && rz.xp === pr.level.xp && rz.xp === 120 + 20 + 30 + 15, { profil: pr && pr.level, rozet: rz.xp });
+   check('rozet oyun sayısı yalnız aktif web oyunlarını sayar', rz.badges && rz.badges.find((b) => b.id === 'first').progress === 1, rz.badges && rz.badges[0]);
+ }
++
++// --- zp-silme: account deletion leaves no server record with the account id; expired records are cleaned in pages
++{
++  const DAY = 86400000, P = (s) => `5${s}`.padStart(8, '5') + '-0000-4000-8000-000000000055';
++  const nk = makeNk(), errs = [], log = { info() {}, warn: (...a) => errs.push(a), error: (...a) => errs.push(a) };
++  const go = (fn, uid, p) => { try { return { v: JSON.parse(Z[fn](ctx(uid), log, nk, JSON.stringify(p && p.ad != null && fn === 'zpProfileSet' ? { ...p, yas_onay: true } : p || {}))) }; } catch (e) { return { e: e.message || String(e) }; } };
++  const key = (ad) => vm.runInContext(`zpAdNeden(${JSON.stringify(ad)})`, sandbox).key;
++  const name = (ad) => nk.db.get(`names/${key(ad)}/${SYS}`)?.value;
++  const iz = (uid) => [...nk.db.values()].filter((o) => (o.key + JSON.stringify(o.value) + o.userId).includes(uid)).map((o) => `${o.collection}/${o.key}`);
++  const sup = (n = 5, m = 100, ara = 0) => vm.runInContext('zpKimlikSupur', sandbox)(nk, log, n, m, ara);
++  const [U1, U2, U3, U4, U5] = ['a1', 'b2', 'c3', 'd4', 'e5'].map(P); [U1, U2, U3, U4, U5].forEach((u) => nk.addUser(u));
++
++  // 1. three names (two released), counters, code → delete
++  go('zpProfileSet', U1, { ad: 'Marti' }); const kod = go('zpProfileSet', U1, { ad: 'Marti2' }).v.kod; const t1 = clock;
++  check('silme: ad değiştirince bırakılan ad kimliği korur (eski sahibi geri alabilir)', name('Marti').uid === U1 && name('Marti').until === t1 + 30 * DAY);
++  tick(30 * DAY + 1000); go('zpProfileSet', U1, { ad: 'Marti3' }); go('zpNameCheck', U1, { ad: 'Baska' }); go('zpProfileGet', U1);
++  go('zpGameToken', U1, { aud: 'rideordie' });
++  check('silme öncesi: kimlik dört sayaçta, adlarda ve kodda var', ['rl/nc:u:', 'rl/ps:u:', 'rl/pg:u:', 'rl/gt:u:'].every((x) => iz(U1).includes(x + U1)) && iz(U1).filter((x) => x.startsWith('names/')).length >= 2 && iz(U1).includes('zp_kod/' + kod), iz(U1));
++  nk.storageWrite([{ collection: 'names', key: 'dahaeski', userId: SYS, value: { uid: U1, ad: 'dahaeski', until: clock + 9 * DAY } }]);   // not in the profile (it knows only the last one)
++  const eskiUntil = name('Marti2').until, pn = [...nk.db.keys()].filter((x) => x.startsWith('rl/pn:ip:')).length, t2 = clock;
++  check('silme cevabı deleted', go('zpDeleteAccount', U1).v?.deleted === true);
++  check('silmeden sonra hiçbir kayıtta hesap kimliği yok', iz(U1).length === 0, iz(U1));
++  check('güncel ad: uid boş, ad ve until (+30 gün) duruyor', name('Marti3').uid === '' && name('Marti3').ad === 'Marti3' && name('Marti3').until === t2 + 30 * DAY, name('Marti3'));
++  check('önceki ad: uid boş, until uzamadı', name('Marti2').uid === '' && name('Marti2').until === eskiUntil, name('Marti2'));
++  check('profilin bilmediği daha eski ad da kimliksiz', nk.db.get(`names/dahaeski/${SYS}`).value.uid === '' && nk.db.get(`names/dahaeski/${SYS}`).value.until < clock + 10 * DAY);
++  check('daha eski, süresi dolmuş ad silindi', !name('Marti'));
++  check('IP başına yeni ad sayacı silinmez (sil-yeniden aç döngüsüne karşı)', [...nk.db.keys()].filter((x) => x.startsWith('rl/pn:ip:')).length === pn && pn > 0);
++
++  // 1b. empty uid never matches; reserved 30 days; free after
++  check('uid boş ad: başkası alamaz', go('zpProfileSet', U2, { ad: 'Marti3' }).e === 'alinmis' && go('zpNameCheck', U2, { ad: 'Marti3' }).v.neden === 'alinmis');
++  const rec = { value: { uid: '', ad: 'x', until: clock + DAY } };
++  check('boş / tanımsız kimlik boş kayıtla eşleşmez', ['', undefined, null].every((u) => vm.runInContext('zpAdMusait', sandbox)(rec, u, clock, nk) === false));
++  { const once = JSON.stringify(name('Marti3')); vm.runInContext('zpAdBirakKey', sandbox)(nk, '', key('Marti3'), 'Marti3', clock, clock); check('boş kimlikle bırakma çağrısı kaydı değiştirmez', JSON.stringify(name('Marti3')) === once); }
++  check('boş kayıt 90 gün kuralıyla devralınmaz', vm.runInContext('zpAdDevralinir', sandbox)(nk, { value: { uid: '', ad: 'x' } }, clock) === false);
++  tick(30 * DAY - 1000); check('30. günün sonuna kadar kapalı', go('zpProfileSet', U2, { ad: 'Marti3' }).e === 'alinmis');
++  tick(2000); check('süre sonunda alınır, yeni sahibin kimliği yazılır', go('zpProfileSet', U2, { ad: 'Marti3' }).v?.ad === 'Marti3' && name('Marti3').uid === U2 && !name('Marti3').until);
++
++  // 4. half-finished deletion
++  go('zpProfileSet', U3, { ad: 'Kirlangic' });
++  nk.fail.hesap = true; const y1 = go('zpDeleteAccount', U3); nk.fail.hesap = false;
++  check('hesap silinemezse: hata döner, ad ve sayaç hâlâ sahibinde, başkasına kapalı', !!y1.e && name('Kirlangic').uid === U3 && !name('Kirlangic').until && iz(U3).includes('rl/ps:u:' + U3) && go('zpProfileSet', U4, { ad: 'Kirlangic' }).e === 'alinmis', y1);
++  check('yarıda kalan silmeden sonra oyuncu adını görür', go('zpProfileGet', U3).v?.ad === 'Kirlangic');
++  const y2 = go('zpDeleteAccount', U3), sonra = JSON.stringify(name('Kirlangic'));
++  check('yeniden deneme: sonuç aynı (deleted, iz yok, ad 30 gün)', y2.v?.deleted && iz(U3).length === 0 && name('Kirlangic').until === clock + 30 * DAY, iz(U3));
++  tick(1000); const y3 = go('zpDeleteAccount', U3);
++  check('bir kez daha: kayıt değişmez, süre uzamaz', y3.v?.deleted && JSON.stringify(name('Kirlangic')) === sonra);
++  // the steps after the account deletion fail (sql, counters, code): the cleanup repairs all of it
++  go('zpProfileSet', U4, { ad: 'Sahin' }); go('zpProfileSet', U4, { ad: 'Sahin2' }); errs.length = 0;
++  const w = nk.storageWrite; nk.storageWrite = (o) => { if (o[0].collection === 'names') throw new Error('db down'); return w(o); };
++  nk.fail.sil = (i) => ['rl', 'zp_kod'].includes(i.collection);
++  const y4 = go('zpDeleteAccount', U4); nk.storageWrite = w; nk.fail.sil = null;
++  check('hesap gittikten sonraki adımlar düşerse: cevap deleted, hata günlüğünde kimlik yok', y4.v?.deleted && errs.length === 1 && !JSON.stringify(errs).includes(U4) && iz(U4).length > 0, errs);
++  check('… kimliği kalan ad başkasına kapalı', go('zpProfileSet', U5, { ad: 'Sahin2' }).e === 'alinmis');
++  tick(3601000); const s1 = sup();
++  check('… temizlik onarır: ad kimliksiz + 30 gün, kod ve sayaç silinir', iz(U4).length === 0 && name('Sahin2').uid === '' && name('Sahin2').until === clock + 30 * DAY && s1.kod === 1 && s1.kimliksiz === 2, [s1, iz(U4)]);
++
++  // 2. cleanup: old live records, living owners, pages, races
++  const put = (c, k, v) => nk.storageWrite([{ collection: c, key: k, userId: SYS, value: v }]);
++  const olu = P('ff'), N = 260;
++  for (let i = 0; i < N; i++) put('names', 'eski' + String(i).padStart(4, '0'), { uid: olu, ad: 'e' + i, until: clock - 1 });
++  put('names', 'zz1', { uid: olu, ad: 'zz1', until: clock + 5 * DAY }); put('names', 'zz2', { uid: olu, ad: 'zz2' }); put('names', 'zz3', { uid: U5, ad: 'zz3', until: clock + DAY }); put('names', 'zz4', { uid: U5, ad: 'zz4' });
++  nk.setUser(U5, { disableTime: 5 }); put('rl', 'ps:u:' + olu, { slot: 1, n: 10, until: Math.floor(clock / 1000) - 5 }); put('rl', 'ps:u:' + U5, { slot: 1, n: 10, until: Math.floor(clock / 1000) + 500 });
++  nk.listed.length = 0; const once = nk.db.size, s2 = sup(1, 50);
++  check('bir çalışma sınırlı: 1 sayfa, en çok 50 ad', s2.silinen === 50 && nk.listed.length === 3 && nk.listed.every((x) => +x.split(':')[1] <= 50), [s2, nk.listed]);
++  for (let i = 0; i < 8; i++) sup(1, 50);
++  const val = (k) => nk.db.get(`names/${k}/${SYS}`)?.value;
++  check('imleç sürer: süresi dolmuş eski kayıtların hepsi silindi', ![...nk.db.keys()].some((x) => x.startsWith('names/eski')));
++  check('silinmiş hesabın süresi dolmamış adı: kimlik gitti, süre aynı', val('zz1').uid === '' && val('zz1').until > clock && val('zz1').until <= clock + 5 * DAY);
++  check('silinmiş hesabın süresiz adı: kimlik gitti, 30 gün', val('zz2').uid === '' && val('zz2').until === clock + 30 * DAY);
++  check('hesabı duran (kapatılmış olsa da) oyuncunun adları değişmez', val('zz3').uid === U5 && val('zz4').uid === U5 && !val('zz4').until);
++  check('süresi dolan sayaç silinir, süren sayaç kalır', !nk.db.has(`rl/ps:u:${olu}/${SYS}`) && nk.db.has(`rl/ps:u:${U5}/${SYS}`));
++  put('names', 'yaris', { uid: olu, ad: 'yaris', until: clock - 1 });
++  { const sd = nk.storageDelete; nk.storageDelete = (ids) => { if (ids.some((i) => i.key === 'yaris')) { nk.storageDelete = sd; put('names', 'yaris', { uid: U2, ad: 'yaris' }); } return sd(ids); };
++    sup(); nk.storageDelete = sd; check('yarış: temizlik sırasında alınan ad silinmez', val('yaris')?.uid === U2, val('yaris')); }
++  nk.fail.sql = true; put('names', 'zz5', { uid: olu, ad: 'zz5' }); sup(); nk.fail.sql = false;
++  check('hesap tablosu okunamazsa hiçbir adın kimliği silinmez', val('zz4').uid === U5 && val('zz5').uid === olu);
++  { const d = nk.db.get(`zp_supur/durum/${SYS}`); d.value.names = 'bozuk'; sup(); sup(); check('bozuk imleç temizliği durdurmaz', val('zz5').uid === ''); }
++  // a guest away for 90 days lost the name; the new owner deleted the account and the record expired
++  const [G1, G2, G3] = ['81', '82', '83'].map(P); [G1, G2, G3].forEach((u) => nk.addUser(u));
++  go('zpProfileSet', G1, { ad: 'Turna' }); tick(91 * DAY); go('zpProfileSet', G2, { ad: 'Turna' }); go('zpDeleteAccount', G2); tick(31 * DAY); for (let i = 0; i < 3; i++) sup();
++  check('ön koşul: devralınan ad bırakıldı ve kaydı temizlendi', !name('Turna'));
++  check('eski sahip dönünce boştaki ad yeniden onun adına ayrılır', go('zpProfileGet', G1).v?.ad === 'Turna' && name('Turna')?.uid === G1 && go('zpProfileSet', G3, { ad: 'Turna' }).e === 'alinmis', name('Turna'));
++  nk.storageDelete([{ collection: 'names', key: key('Turna'), userId: SYS }]); go('zpProfileSet', G3, { ad: 'Turna' });
++  check('… başkası önce aldıysa eski sahip adı kaybeder', name('Turna').uid === G3 && go('zpProfileGet', G1).v?.ad === '');
++  // piggyback on a visit
++  const [V1, V2] = ['71', '72'].map(P); [V1, V2].forEach((u) => nk.addUser(u)); tick(3600000);
++  put('names', 'aaa', { uid: olu, ad: 'aaa', until: clock - 1 }); nk.db.get(`zp_supur/durum/${SYS}`).value.names = ''; nk.listed.length = 0;
++  go('zpProfileGet', V1); const l1 = nk.listed.length; go('zpProfileGet', V2); go('zpProfileGet', V1);
++  check('ziyaret temizliği çalıştırır, 10 dakikada bir kez', !val('aaa') && l1 === 3 && nk.listed.length === 3, nk.listed);
++  tick(21 * 3600000); { const sl = nk.storageList; nk.storageList = () => { throw new Error('db down'); }; check('temizlik düşerse ziyaret yine cevap alır', !!go('zpProfileGet', V1).v); nk.storageList = sl; }
++  // 3. delete + new account is no way round the limits
++  const ip = '10.9.9.9', yap = (i) => { const u = P('9' + String(i).padStart(2, '0')); nk.addUser(u); let e = ''; try { Z.zpProfileSet({ userId: u, clientIp: ip, env }, log, nk, JSON.stringify({ ad: 'Dongu' + 'ABCDEFGHJK'[i % 10] + 'xyz'[Math.floor(i / 10)], yas_onay: true })); } catch (x) { e = x.message; } Z.zpDeleteAccount({ userId: u, clientIp: ip, env }, log, nk, '{}'); return e; };
++  const res = Array.from({ length: 22 }, (_, i) => yap(i));
++  check('sil-yeniden aç döngüsü: aynı IP günde 20 yeni adla sınırlı kalır', res.slice(0, 20).every((x) => !x) && res[20] === 'too many requests' && res[21] === 'too many requests', res.map((x, i) => i + ':' + x).filter((x) => !/:$/.test(x)));
++}
+ console.log(`PROFIL TEST: ${ok.every(Boolean) ? 'GEÇTİ' : 'KALDI'} (${ok.filter(Boolean).length}/${ok.length})`);
+ process.exit(ok.every(Boolean) ? 0 : 1);
+diff --git a/portal/server/test_pyolu.mjs b/portal/server/test_pyolu.mjs
+index 35cf55ba..6322547b 100644
+--- a/portal/server/test_pyolu.mjs
++++ b/portal/server/test_pyolu.mjs
+@@ -90,7 +90,7 @@ function fakeNk() {
+       for (const i of ids) db.delete(k(i.userId, i.collection, i.key));
+     },
+     storageList(u, c, limit) {
+-      const objects = [...db.keys()].filter((x) => x.startsWith(`${u}|${c}|`)).slice(0, limit).map((x) => ({ collection: c, key: x.split('|').slice(2).join('|'), userId: u }));
++      const objects = [...db.keys()].filter((x) => x.startsWith(`${u}|${c}|`)).slice(0, limit).map((x) => ({ collection: c, key: x.split('|').slice(2).join('|'), userId: u, value: JSON.parse(JSON.stringify(typeof db.get(x).value === 'string' ? JSON.parse(db.get(x).value) : db.get(x).value)), version: db.get(x).version }));
+       return { objects, cursor: '' };
+     },
+     sha256Hash(s) { return createHash('sha256').update(s).digest('hex'); },
+@@ -180,6 +180,8 @@ function fakeNk() {
+         for (const [id, b] of boards) if (id.startsWith('lb_prensesinyolu_')) for (const recs of b.periods.values()) for (const o of recs.keys()) if (!accounts.has(o)) out.push({ leaderboard_id: id, owner_id: o });
+         return out;
+       }
++      if (/^SELECT id::text AS id FROM users WHERE id IN \(\$1(, \$\d+)*\)$/.test(q)) return args.filter((a) => accounts.has(a)).map((id) => ({ id }));
++      if (q === "SELECT collection, key FROM storage WHERE collection IN ('names', 'zp_kod') AND user_id = $1 AND value->>'uid' = $2") return [];   // names: test_profil.mjs
+       throw new Error('fake nk: unknown SQL query: ' + q);
+     },
+     sqls: [],
+diff --git a/portal/server/zp.js b/portal/server/zp.js
+index 7b37902f..84fa9dd5 100644
+--- a/portal/server/zp.js
++++ b/portal/server/zp.js
+@@ -198,7 +198,7 @@ function zpDeleteAccount(ctx, logger, nk, payload) {
+     nk.sqlExec("DELETE FROM leaderboard_record WHERE owner_id = $1 AND (leaderboard_id LIKE 'lb\\_%' OR leaderboard_id LIKE 'lbg\\_%' OR leaderboard_id LIKE 'lbh\\_%')", [ctx.userId]);
+   } catch (e) { logger.warn('zp_delete_account: past records: %s', e && e.message); }
+   try { nk.sqlExec('DELETE FROM studio_event WHERE user_id = $1', [ctx.userId]); } catch (e) { /* no studio table yet */ }
+-  zpAdBirak(nk, ctx.userId);   // Profil A1: the name stays reserved 30 days (no free rename by delete + new account)
++  var adlar = zpAdKayitlari(nk, ctx.userId);   // read now: the profile goes with the account (records are cleared below)
+   // Progress objects (C3/C5) by name as well: accountDeleteId removes the user's storage too, this does not depend on it.
+   var mine = [['xp', 'merged'], ['xp', 'total'], ['gorev', 'gun'], ['stats', 'all'], ['ad', 'takma']].concat(ZP_VERI_OYUNLARI.map(function (g) { return ['stats', g]; }));
+   try { nk.storageDelete(mine.map(function (x) { return { collection: x[0], key: x[1], userId: ctx.userId }; })); } catch (e) { logger.warn('delete: progress objects: %s', e && e.message); }
+@@ -219,6 +219,9 @@ function zpDeleteAccount(ctx, logger, nk, payload) {
+     }
+   } catch (e) { logger.warn('delete: pyolu_seen: %s', e && e.message); }
+   nk.accountDeleteId(ctx.userId, false);
++  // zp-silme: only once the account is gone, so a deletion that failed above leaves the name, code and counters of a still
++  // living account alone and a repeated call ends the same way. What fails here is repaired by zpKimlikSupur.
++  zpKimlikTemizle(nk, logger, ctx.userId, adlar);
+   // K17(a): a match result written between the sweep above and the account deletion is removed by a second sweep
+   // (zp_submit_match_result also checks the account after writing, K17b).
+   // The account is already gone here, so the answer stays deleted:true (the client must clear its local data); a failed
+@@ -1501,6 +1504,8 @@ function zpPySweep(ctx, logger, nk, payload) {
+   var m = res2 && typeof res2.rowsAffected === 'number' ? res2.rowsAffected : null;
+   // Nakama's logger is Go fmt: a number for %s prints "%!s(int64=0)" (seen on stage), so pass strings
+   logger.info('pyolu sweep: %s rows, %s receipts', n === null ? '?' : String(n), m === null ? '?' : String(m));
++  var ks = zpKimlikSupur(nk, logger, 5, 100, 0);   // expired names / counters, names of deleted accounts
++  logger.info('cleanup: %s names deleted, %s names without id, %s codes, %s counters', String(ks.silinen), String(ks.kimliksiz), String(ks.kod), String(ks.sayac));
+   // failed: rows the API delete refused; the SQL above still removed them (they may stay in the rank cache until a
+   // restart: zpPyCacheFull then sees the counts differ and the walk answers)
+   return JSON.stringify({ deleted: n, receipts: m, failed: failed });
+@@ -1568,17 +1573,20 @@ function zpInitModule(ctx, logger, nk, initializer) {
+ // ---- Profil A1 (studio-ops docs/platform/zepleron-kayit-plani.md 1b; standard K1 K2 K5 K8 K9) ----
+ // Name: studio-platform server/social/names.js (vendor/names.js, put in front of this file by build.sh): 3-16 chars,
+ // filtered, unique network-wide by socNameKey. Storage:
+-//   names/<socNameKey>   system  {uid, ad, until?}   until: released name, reserved for its old owner until then
++//   names/<socNameKey>   system  {uid, ad, until?}   until: released name, reserved for its old owner until then;
++//                                                    uid '' = the owner deleted the account: reserved for nobody
+ //   zp_kod/<KOD>         system  {uid}               8-char code, once per account, never changes
+ //   profil/ad            user    {ad, kod, key, ilk_at, son_degisim, degisim, onceki_key, onceki_until}  (server-written)
+ //   zp_aud/list          user    {auds:[...]}        games that got a game token (K4: account.deleted goes to them)
+ //   rl/<scope>           system  {slot, n, until}    persistent rate limit (K9), one object per scope (a new window overwrites it)
++//   zp_supur/durum       system  {at, names, zp_kod, rl}   cleanup (zpKimlikSupur): last run, page cursors
+ // Display name = ad#kod (K5; the random username stays). First name and the first rename are free, then one rename per
+ // 30 days (network wide). Owner decisions still open (16+ declaration, minimum play time before a name, freeing names of
+ // long-inactive guests): zpAdOnKosul() is the one place for them.
+ var ZP_AD_GUN = 30 * 86400000;
+ var ZP_AD_SURE = 300;                  // owner 2026-12-07: a guest picks a name after 5 min of server-measured play
+ var ZP_AD_BOS_GUN = 90 * 86400000;     // owner 2026-12-07: a guest's name is free after 90 days without a visit
++var ZP_SUPUR_ARALIK = 10 * 60000;       // a visit runs one small cleanup page at most this often (all players together)
+ var ZP_GORULME_ARALIK = 20 * 3600000;  // profil/gorulme is written at most about once a day
+ var ZP_KOD_ABC = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+ var ZP_AVATAR_ID = /^[0-5]-[0-5]-[0-9]$/;   // shape-face-colour of the portal's SVG avatar (portal.js SHAPES / FACES / COLORS)
+@@ -1647,7 +1655,8 @@ function zpGorulme(nk, uid, now) {
+     var r = nk.storageRead([{ collection: 'profil', key: 'gorulme', userId: uid }]);
+     if (r.length && now - (r[0].value.at || 0) < ZP_GORULME_ARALIK) return;
+     nk.storageWrite([{ collection: 'profil', key: 'gorulme', userId: uid, value: { at: now }, permissionRead: 0, permissionWrite: 0 }]);
+-  } catch (e) { /* a missed mark only delays nothing: the next call writes it */ }
++  } catch (e) { return; /* a missed mark only delays nothing: the next call writes it */ }
++  zpKimlikSupur(nk, null, 1, 50, ZP_SUPUR_ARALIK);
+ }
+ 
+ function zpSaniye(nk, uid) {   // server-measured play time in total (stats/all, written by zp_stats_bump)
+@@ -1714,10 +1723,18 @@ function zpAdEskiTemizle(nk, oldUid, ad) {
+   } catch (e) { /* idem */ }
+ }
+ 
+-// The caller's profile name was taken over (90-day rule): names/<key> belongs to someone else now.
++// The caller's profile name was taken over (90-day rule): names/<key> belongs to someone else now. No record at all: the
++// one who took it left it and it expired (zpKimlikSupur), so the name is free and the caller's again, reserved here; a
++// name is never shown without its record.
+ function zpAdKayip(nk, uid, v) {
+   if (!v || !v.ad || !v.key) return false;
+   var rec = zpAdKayit(nk, v.key);
++  if (!rec) {
++    try {
++      nk.storageWrite([{ collection: 'names', key: v.key, userId: ZP_SYSTEM, value: { uid: uid, ad: v.ad }, version: '*', permissionRead: 0, permissionWrite: 0 }]);
++      return false;
++    } catch (e) { rec = zpAdKayit(nk, v.key); }   // someone was faster
++  }
+   return !!rec && rec.value.uid !== uid;
+ }
+ 
+@@ -1739,7 +1756,7 @@ function zpAdKayit(nk, key) {
+ }
+ 
+ function zpAdMusait(rec, uid, now, nk) {
+-  return !rec || rec.value.uid === uid || (rec.value.until && rec.value.until < now) || (!!nk && zpAdDevralinir(nk, rec, now));
++  return !rec || (!!uid && rec.value.uid === uid) || (rec.value.until && rec.value.until < now) || (!!nk && zpAdDevralinir(nk, rec, now));
+ }
+ 
+ function zpProfil(nk, uid) {
+@@ -1807,7 +1824,7 @@ function zpAdAl(nk, uid, k, now) {
+ 
+ // Marks names/<key> (still uid's) as released: reserved for uid until `until` (default now + 30 days; now = free at once).
+ function zpAdBirakKey(nk, uid, key, ad, now, until) {
+-  if (!key) return;
++  if (!key || !uid) return;
+   var rec = zpAdKayit(nk, key);
+   if (!rec || rec.value.uid !== uid) return;
+   try {
+@@ -1816,14 +1833,118 @@ function zpAdBirakKey(nk, uid, key, ad, now, until) {
+   } catch (e) { /* changed meanwhile: leave it */ }
+ }
+ 
+-// Account deletion: the name stays reserved 30 days for nobody else; the code is freed.
+-function zpAdBirak(nk, uid) {
++// Account deletion, step 1 (before the account goes): the name and code keys the profile knows.
++function zpAdKayitlari(nk, uid) {
++  try {
++    var prof = zpProfil(nk, uid), v = prof ? prof.value : {};
++    return { names: [v.key, v.onceki_key].filter(Boolean), kod: v.kod ? [v.kod] : [] };
++  } catch (e) { return { names: [], kod: [] }; }   // zpKimlikTemizle finds them by uid
++}
++
++// A name record without its account id: the name stays reserved for nobody until `until` (kept when there is one, so a
++// repeated deletion never extends it; else now + 30 days: no free name change by delete + new account).
++function zpAdKimliksiz(rec, now) {
++  return { collection: 'names', key: rec.key, userId: ZP_SYSTEM, value: { uid: '', ad: rec.value.ad || '', until: rec.value.until || now + ZP_AD_GUN },
++    version: rec.version, permissionRead: 0, permissionWrite: 0 };
++}
++
++// Account deletion, step 2 (the account is gone): no server record keeps the id. Names (the current one and every earlier
++// one) lose the uid, an expired one is deleted; the code and the per-account counters are deleted. Counters are no way
++// round a limit: a new account has a new id anyway, and new names stay limited per IP (rl/pn:ip, not touched).
++// Never throws (the answer is deleted:true by now); what fails here is repaired by zpKimlikSupur.
++function zpKimlikTemizle(nk, logger, uid, adlar) {
++  var now = Date.now(), names = adlar.names.slice(), kod = adlar.kod.slice(), hata = 0;
++  var ekle = function (l, k) { if (typeof k === 'string' && k && l.indexOf(k) < 0) l.push(k); };
++  try {   // earlier names (the profile knows only the last one), and everything when the profile could not be read
++    (nk.sqlQuery("SELECT collection, key FROM storage WHERE collection IN ('names', 'zp_kod') AND user_id = $1 AND value->>'uid' = $2", [ZP_SYSTEM, uid]) || [])
++      .forEach(function (r) { if (r.collection === 'names') ekle(names, r.key); else if (r.collection === 'zp_kod') ekle(kod, r.key); });
++  } catch (e) { hata++; }
++  names.forEach(function (key) {
++    for (var i = 0; i < 3; i++) {   // a parallel write of the same record: read it again
++      try {
++        var rec = zpAdKayit(nk, key);
++        if (!rec || rec.value.uid !== uid) return;
++        if (rec.value.until && rec.value.until < now) nk.storageDelete([{ collection: 'names', key: key, userId: ZP_SYSTEM, version: rec.version }]);
++        else nk.storageWrite([zpAdKimliksiz(rec, now)]);
++        return;
++      } catch (e) { if (i === 2) hata++; }
++    }
++  });
++  kod.forEach(function (k) {
++    try {
++      var r = nk.storageRead([{ collection: 'zp_kod', key: k, userId: ZP_SYSTEM }]);
++      if (r.length && r[0].value.uid === uid) nk.storageDelete([{ collection: 'zp_kod', key: k, userId: ZP_SYSTEM }]);
++    } catch (e) { hata++; }
++  });
++  try {
++    nk.storageDelete(['nc', 'ps', 'pg', 'gt'].map(function (x) { return { collection: 'rl', key: x + ':u:' + uid, userId: ZP_SYSTEM }; }));
++  } catch (e) { hata++; }
++  if (hata) logger.error('zp_delete_account: %s cleanup steps of name / code / counter records failed (left for the cleanup)', String(hata));
++}
++
++// Cleanup of what expired, in small pages with a kept cursor: `sayfa` pages of `boy` objects of names/, zp_kod/ and rl/ per run.
++//  names: `until` passed → deleted (such a name is free anyway); the owner has no account any more (deleted before
++//         zp-silme, or a write that raced a deletion) → the uid is removed, zpAdKimliksiz.
++//  zp_kod: the owner has no account any more → deleted.
++//  rl:    the window passed → deleted (an old window counts as 0 anyway).
++// Runs from zpGorulme (a visit; at most once per ZP_SUPUR_ARALIK for everybody together) and from zp_pyolu_supur.
++// Every change is version-conditional: a record that changed meanwhile is left for the next round. Never throws.
++function zpKimlikSupur(nk, logger, sayfa, boy, aralik) {
++  var out = { silinen: 0, kimliksiz: 0, kod: 0, sayac: 0 }, now = Date.now(), st, d;
++  var yaz = function (surum) {
++    nk.storageWrite([{ collection: 'zp_supur', key: 'durum', userId: ZP_SYSTEM, value: d, version: surum, permissionRead: 0, permissionWrite: 0 }]);
++  };
+   try {
+-    var prof = zpProfil(nk, uid);
+-    if (!prof) return;
+-    zpAdBirakKey(nk, uid, prof.value.key, prof.value.ad, Date.now());
+-    if (prof.value.kod) nk.storageDelete([{ collection: 'zp_kod', key: prof.value.kod, userId: ZP_SYSTEM }]);
+-  } catch (e) { /* deletion goes on */ }
++    st = nk.storageRead([{ collection: 'zp_supur', key: 'durum', userId: ZP_SYSTEM }]);
++    d = st.length ? st[0].value : {};
++    if (aralik && now - (d.at || 0) < aralik) return out;
++    d = { at: now, names: d.names || '', zp_kod: d.zp_kod || '', rl: d.rl || '' };
++    yaz(st.length ? st[0].version : '*');   // claimed: a parallel call loses here
++  } catch (e) { return out; }
++  ['names', 'zp_kod', 'rl'].forEach(function (kol) {
++    try {
++      for (var i = 0; i < sayfa; i++) {
++        var ls = nk.storageList(ZP_SYSTEM, kol, boy, d[kol]) || {}, objs = ls.objects || [];
++        if (kol === 'rl') out.sayac += zpSupurSil(nk, objs.filter(function (o) { return o.value.until * 1000 < now; }));
++        else if (kol === 'zp_kod') out.kod += zpSupurSil(nk, zpHesapsiz(nk, objs));
++        else zpSupurAdlar(nk, objs, now, out);
++        d[kol] = ls.cursor || '';
++        if (!d[kol]) break;   // end: the next run starts over
++      }
++    } catch (e) {
++      d[kol] = '';   // a cursor the server refuses must not stop the cleanup for good
++      if (logger) logger.warn('cleanup of %s: %s', kol, String(e && e.message));
++    }
++  });
++  try { yaz(''); } catch (e) { /* the same pages again next time */ }
++  return out;
++}
++
++function zpSupurSil(nk, objs) {
++  if (!objs.length) return 0;
++  try {
++    nk.storageDelete(objs.map(function (o) { return { collection: o.collection, key: o.key, userId: ZP_SYSTEM, version: o.version }; }));
++    return objs.length;
++  } catch (e) { return 0; }   // one of them changed: all of them next round
++}
++
++// The objects whose value.uid has no account. Straight from the users table: a disabled account still exists.
++function zpHesapsiz(nk, objs) {
++  var ids = [], var_mi = Object.create(null);
++  objs = objs.filter(function (o) { return ZP_UUID.test(o.value.uid || ''); });
++  objs.forEach(function (o) { if (ids.indexOf(o.value.uid) < 0) ids.push(o.value.uid); });
++  if (!ids.length) return [];
++  nk.sqlQuery('SELECT id::text AS id FROM users WHERE id IN (' + ids.map(function (x, i) { return '$' + (i + 1); }).join(', ') + ')', ids)
++    .forEach(function (r) { var_mi[r.id] = true; });
++  return objs.filter(function (o) { return !var_mi[o.value.uid]; });
++}
++
++function zpSupurAdlar(nk, objs, now, out) {
++  var bitti = function (o) { return !!o.value.until && o.value.until < now; };
++  out.silinen += zpSupurSil(nk, objs.filter(bitti));
++  var sahipsiz = zpHesapsiz(nk, objs.filter(function (o) { return !bitti(o); }));
++  if (!sahipsiz.length) return;
++  try { nk.storageWrite(sahipsiz.map(function (o) { return zpAdKimliksiz(o, now); })); out.kimliksiz += sahipsiz.length; } catch (e) { /* next round */ }
+ }
+ 
+ function zpAvatarId(acct) {

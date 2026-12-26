@@ -1,0 +1,164 @@
+diff --git a/portal/build.py b/portal/build.py
+index ff0e2c7d..41aa373b 100644
+--- a/portal/build.py
++++ b/portal/build.py
+@@ -618,6 +618,7 @@ def account(lang):
+               <div class="lvl__bar" id="lvl-bar" role="progressbar" aria-labelledby="lvl-t" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"><span id="lvl-fill"></span></div>
+               <p class="lvl__note">{t['lvl_note']}</p>
+             </div>
++            <a class="btn btn--ghost pcard__prof" href="{PROFIL_PATH[lang]}">{t['profil_l']}</a>
+           </div>
+           <section class="psec" aria-labelledby="ps-recent">
+             <h3 id="ps-recent">{t['recent']}</h3>
+@@ -661,7 +662,6 @@ def account(lang):
+               </section>
+               <div class="panel__foot" id="panel-foot" hidden>
+                 <button class="btn btn--ghost" type="button" id="acct-out">{t['signout']}</button>
+-                <a class="btn btn--ghost" href="{PROFIL_PATH[lang]}">{t['profil_l']}</a>
+                 <a class="btn btn--ghost" href="{DELETE}">{t['delete']}</a>
+               </div>
+             </div>
+diff --git a/portal/test_ust_cubuk.py b/portal/test_ust_cubuk.py
+new file mode 100644
+index 00000000..85b2924c
+--- /dev/null
++++ b/portal/test_ust_cubuk.py
+@@ -0,0 +1,64 @@
++#!/usr/bin/env python3
++"""Top bar on phones: every page type, TR + EN, 320-599 px: nothing wider than the screen, every target >= 48 px and inside it,
++no two targets overlap, one line of text each. usage: python3 portal/test_ust_cubuk.py [OUT_DIR]   (headless Chromium, built site/)"""
++import base64, http.server, json, os, shutil, socket, socketserver, subprocess, sys, tempfile, threading, time, urllib.request
++from functools import partial
++from pathlib import Path
++SITE = Path(__file__).resolve().parents[1] / "site"
++OUT = sys.argv[1] if len(sys.argv) > 1 else ""
++if OUT: os.makedirs(OUT, exist_ok=True)
++SAYFA = {"ana": ("/", "/en/"), "oyun": ("/oyun/quiver/", "/en/game/quiver/"), "gizlilik": ("/gizlilik/", "/en/privacy/"), "profil": ("/profilim/", "/en/profile/"),
++         "studyo": ("/studio/", "/en/studio/"), "hesap-sil": ("/hesap-sil/",), "404": ("/404.html",)}
++class Q(http.server.SimpleHTTPRequestHandler):
++    def log_message(self, *a): pass
++socketserver.ThreadingTCPServer.daemon_threads = True
++srv = socketserver.ThreadingTCPServer(("127.0.0.1", 0), partial(Q, directory=str(SITE))); ROOT = f"http://127.0.0.1:{srv.server_address[1]}"
++threading.Thread(target=srv.serve_forever, daemon=True).start()
++with socket.socket() as s: s.bind(("127.0.0.1", 0)); CDP = s.getsockname()[1]
++prof = tempfile.mkdtemp(prefix="cubuk-p-")
++pr = subprocess.Popen(["chromium-browser", "--headless=new", f"--remote-debugging-port={CDP}", "--remote-allow-origins=*", "--no-first-run", "--host-resolver-rules=MAP * ~NOTFOUND , EXCLUDE 127.0.0.1",
++                       "--user-data-dir=" + prof, "about:blank"], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, start_new_session=True)
++OLC = """(()=>{const w=screen.width, out=[], t=[...document.querySelectorAll('.top a,.top button,.top .search')].filter(e=>e.getClientRects().length&&getComputedStyle(e).visibility!=='hidden'&&!e.closest('dialog'));
++ const b=t.map(e=>[(e.id||e.className||e.textContent).trim().slice(0,18),e.getBoundingClientRect(),e]);
++ if(document.documentElement.scrollWidth>w) out.push('sayfa '+document.documentElement.scrollWidth+' px');
++ for(const [n,r] of b){ if(r.width<47.9||r.height<47.9) out.push(n+' hedef '+r.width.toFixed(0)+'x'+r.height.toFixed(0)); if(r.left<-0.5||r.right>w+0.5) out.push(n+' ekran dışı '+r.right.toFixed(0)); }
++ for(let i=0;i<b.length;i++)for(let j=i+1;j<b.length;j++){const p=b[i][1],q=b[j][1]; if(!b[i][2].contains(b[j][2])&&!b[j][2].contains(b[i][2])&&p.left<q.right-0.5&&q.left<p.right-0.5&&p.top<q.bottom-0.5&&q.top<p.bottom-0.5) out.push(b[i][0]+' / '+b[j][0]+' üst üste');}
++ for(const e of document.querySelectorAll('.top__nav a')) if(e.getClientRects().length){const g=document.createRange(); g.selectNodeContents(e); if(g.getBoundingClientRect().height>30) out.push(e.textContent+' iki satır');}
++ return out})()"""
++kotu = n = 0
++try:
++    for _ in range(150):
++        try: pg = next(t for t in json.load(urllib.request.urlopen(f"http://127.0.0.1:{CDP}/json", timeout=1)) if t.get("type") == "page"); break
++        except Exception: time.sleep(0.2)
++    import websocket
++    ws = websocket.create_connection(pg["webSocketDebuggerUrl"], timeout=60, suppress_origin=True); mid = [0]
++    def call(m, **a):
++        mid[0] += 1; ws.send(json.dumps({"id": mid[0], "method": m, "params": a}))
++        while True:
++            x = json.loads(ws.recv())
++            if x.get("id") == mid[0]: return x.get("result", {})
++    ev = lambda e: call("Runtime.evaluate", expression=e, returnByValue=True).get("result", {}).get("value")
++    call("Page.enable"); call("Emulation.setTouchEmulationEnabled", enabled=True, maxTouchPoints=5)
++    for ad, yollar in SAYFA.items():
++        for dil, yol in zip(("tr", "en"), yollar):
++            call("Emulation.setDeviceMetricsOverride", width=360, height=800, deviceScaleFactor=1, mobile=True); call("Page.navigate", url="about:blank"); call("Page.navigate", url=ROOT + yol)
++            for _ in range(200):
++                if ev("document.readyState==='complete' && location.pathname!=='blank'"): break
++                time.sleep(0.05)
++            for w in (320, 360, 390, 412, 479, 480, 599):
++                call("Emulation.setDeviceMetricsOverride", width=w, height=800, deviceScaleFactor=1, mobile=True); time.sleep(0.12)
++                k = ev(OLC); n += 1; kotu += bool(k); print(("FAIL " if k else "ok   ") + f"{ad} {dil} {w}" + (f"  {k}" if k else ""), flush=True)
++                if OUT and w < 479 and ad in ("ana", "oyun", "gizlilik"): open(f"{OUT}/{ad}-{dil}-{w}.png", "wb").write(base64.b64decode(call("Page.captureScreenshot", format="png", clip={"x": 0, "y": 0, "width": w, "height": 200, "scale": 1})["data"]))
++    # the way to the profile on a narrow phone: account button -> panel -> link
++    for dil, yol, hedef in (("tr", "/oyun/quiver/", "/profilim/"), ("en", "/en/privacy/", "/en/profile/")):
++        call("Emulation.setDeviceMetricsOverride", width=360, height=800, deviceScaleFactor=1, mobile=True); call("Page.navigate", url="about:blank"); call("Page.navigate", url=ROOT + yol)
++        for _ in range(200):
++            if ev("document.readyState==='complete' && !!document.getElementById('acct-open')"): break
++            time.sleep(0.05)
++        ev("document.getElementById('acct-open').click()"); time.sleep(0.4)
++        k = ev(f"(()=>{{const a=document.querySelector('dialog[open] a[href=\"{hedef}\"]'); if(!a) return 'yok'; const r=a.getBoundingClientRect(); return r.height>=48&&r.left>=0&&r.right<=360&&a.contains(document.elementFromPoint(r.x+r.width/2,r.y+r.height/2))?'':'görünmüyor'}})()")
++        if OUT: open(f"{OUT}/panel-{dil}-360.png", "wb").write(base64.b64decode(call("Page.captureScreenshot", format="png")["data"]))
++        n += 1; kotu += k != ""; print(("ok   " if k == "" else "FAIL ") + f"profil bağlantısı hesap panelinde ({dil})" + (f"  [{k}]" if k else ""), flush=True)
++finally:
++    os.killpg(pr.pid, 15); srv.shutdown(); time.sleep(1); shutil.rmtree(prof, ignore_errors=True)
++print(f"ÜST ÇUBUK TESTİ: {'KALDI' if kotu else 'GEÇTİ'} ({n - kotu}/{n})"); sys.exit(1 if kotu else 0)
+diff --git a/site/assets/portal/portal.css b/site/assets/portal/portal.css
+index 3d40de70..3381e951 100644
+--- a/site/assets/portal/portal.css
++++ b/site/assets/portal/portal.css
+@@ -61,6 +61,11 @@ main, .foot {
+   .logo span, .top__nav a:first-child { display: none; }
+   .logo { padding: 0 10px; }
+ }
++.top__prof { white-space: nowrap; }
++.pcard__prof { grid-column: 1 / -1; flex-basis: 100%; justify-self: stretch; text-align: center; }
++/* Narrow phones: no room for the profile link (the bar was up to 399 px wide on a 360 px screen, test_ust_cubuk.py). The account
++   button next to it opens the panel, which has the same link, for guests too. */
++@media (max-width: 479px) { .top__nav .top__prof { display: none; } }
+ /* Faz A7: game page pill after the logo: "Home", then "Back to game" once the game box is scrolled away (gp-nav.js).
+    Phones (< 600 px) have the logo for home and the bottom strip for the game; 600-899 px icon only. */
+ .top__back {
+diff --git a/site/index.html b/site/index.html
+index 57966e5d..b7f811a4 100644
+--- a/site/index.html
++++ b/site/index.html
+@@ -21,7 +21,7 @@
+ <meta property="og:url" content="https://zepleron.com/">
+ <meta property="og:image" content="https://zepleron.com/assets/portal/img/burnnotice-wide.webp">
+ <meta name="twitter:card" content="summary_large_image">
+-<link rel="stylesheet" href="/assets/portal/portal.css?v=d3bc0a64">
++<link rel="stylesheet" href="/assets/portal/portal.css?v=e242e37e">
+ <link rel="stylesheet" href="/assets/portal/rastgele.css?v=5edeb5de">
+ <link rel="stylesheet" href="/assets/portal/profil.css?v=4943ad31">
+ <link rel="stylesheet" href="/assets/portal/kesif.css?v=10e4e4be">
+@@ -71,6 +71,7 @@
+               <div class="lvl__bar" id="lvl-bar" role="progressbar" aria-labelledby="lvl-t" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"><span id="lvl-fill"></span></div>
+               <p class="lvl__note">XP ve rozetler yalnız sana görünür.</p>
+             </div>
++            <a class="btn btn--ghost pcard__prof" href="/profilim/">Profilim</a>
+           </div>
+           <section class="psec" aria-labelledby="ps-recent">
+             <h3 id="ps-recent">Son oynadıkların</h3>
+@@ -114,7 +115,6 @@
+               </section>
+               <div class="panel__foot" id="panel-foot" hidden>
+                 <button class="btn btn--ghost" type="button" id="acct-out">Çıkış</button>
+-                <a class="btn btn--ghost" href="/profilim/">Profilim</a>
+                 <a class="btn btn--ghost" href="/hesap-sil/">Hesabımı sil</a>
+               </div>
+             </div>
+diff --git a/site/oyun/quiver/index.html b/site/oyun/quiver/index.html
+index 68be00ba..92c3ba99 100644
+--- a/site/oyun/quiver/index.html
++++ b/site/oyun/quiver/index.html
+@@ -21,7 +21,7 @@
+ <meta property="og:url" content="https://zepleron.com/oyun/quiver/">
+ <meta property="og:image" content="https://zepleron.com/assets/portal/img/quiver-wide.webp">
+ <meta name="twitter:card" content="summary_large_image">
+-<link rel="stylesheet" href="/assets/portal/portal.css?v=d3bc0a64">
++<link rel="stylesheet" href="/assets/portal/portal.css?v=e242e37e">
+ <link rel="stylesheet" href="/assets/portal/rastgele.css?v=5edeb5de">
+ <link rel="stylesheet" href="/assets/portal/profil.css?v=4943ad31">
+ <link rel="stylesheet" href="/assets/portal/kesif.css?v=10e4e4be">
+@@ -76,6 +76,7 @@
+               <div class="lvl__bar" id="lvl-bar" role="progressbar" aria-labelledby="lvl-t" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"><span id="lvl-fill"></span></div>
+               <p class="lvl__note">XP ve rozetler yalnız sana görünür.</p>
+             </div>
++            <a class="btn btn--ghost pcard__prof" href="/profilim/">Profilim</a>
+           </div>
+           <section class="psec" aria-labelledby="ps-recent">
+             <h3 id="ps-recent">Son oynadıkların</h3>
+@@ -119,7 +120,6 @@
+               </section>
+               <div class="panel__foot" id="panel-foot" hidden>
+                 <button class="btn btn--ghost" type="button" id="acct-out">Çıkış</button>
+-                <a class="btn btn--ghost" href="/profilim/">Profilim</a>
+                 <a class="btn btn--ghost" href="/hesap-sil/">Hesabımı sil</a>
+               </div>
+             </div>

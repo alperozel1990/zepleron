@@ -1,0 +1,54 @@
+{
+ "run": "20261223-170636-review-a491",
+ "run_dir": "/data/data/com.termux/files/home/.aiteam/runs/20261223-170636-review-a491",
+ "lead": "user",
+ "pattern": "review",
+ "author": "claude",
+ "reviewers": [
+  {
+   "name": "rev1",
+   "role": "reviewer",
+   "mate": "codex",
+   "status": "ok",
+   "data": {
+    "verdict": "REVISE",
+    "summary": "34 üretilmiş HTML dosyasında beklenmeyen fark yok. Bağlantı TR/EN metinleri, doğal klavye erişimi ve 48 px minimum yüksekliği koruyor; misafir panelinde de mevcut. Tarayıcı testi çalıştırılmadı. JavaScript olmadan profil erişimi kaybolduğu için düzeltme gerekli.\nVERDICT: REVISE",
+    "findings": [
+     {
+      "severity": "high",
+      "file": "site/assets/portal/portal.css",
+      "line": 68,
+      "title": "Dar ekranda profil erişimi JavaScript’e bağımlı hale geliyor",
+      "evidence": "360 px genişlikte /oyun/quiver/ veya /en/privacy/ sayfasını JavaScript kapalıyken açın: üstteki profil bağlantısı koşulsuz display:none olur. Diğer bağlantı kapalı dialog içindedir; acct-open normal bir button ve panel yalnız portal.js:626–630 içindeki click işleyicisiyle açılır. Script geciktiğinde veya yüklenemediğinde de aynı erişim kaybı oluşur. Yeni test yalnız JavaScript çalışırken paneli açıyor.",
+      "suggested_fix": "JavaScript yüklenmeden de kullanılabilen gerçek bir profil bağlantısını koruyun; dar ekran gizlemesini panel işleyicisi başarıyla bağlandıktan sonra etkinleştirin ve başlangıç düzeninin taşmamasını sağlayın. TR/EN için JavaScript kapalı ve gecikmiş yükleme senaryolarını teste ekleyin."
+     }
+    ],
+    "confidence": 0.99
+   },
+   "error": "",
+   "violations": [],
+   "seconds": 56.4,
+   "cost_usd": null,
+   "tokens": 235824,
+   "raw": "/data/data/com.termux/files/home/.aiteam/runs/20261223-170636-review-a491/rev1"
+  }
+ ],
+ "verdict": "REVISE",
+ "findings": [
+  {
+   "severity": "high",
+   "file": "site/assets/portal/portal.css",
+   "line": 68,
+   "title": "Dar ekranda profil erişimi JavaScript’e bağımlı hale geliyor",
+   "evidence": "360 px genişlikte /oyun/quiver/ veya /en/privacy/ sayfasını JavaScript kapalıyken açın: üstteki profil bağlantısı koşulsuz display:none olur. Diğer bağlantı kapalı dialog içindedir; acct-open normal bir button ve panel yalnız portal.js:626–630 içindeki click işleyicisiyle açılır. Script geciktiğinde veya yüklenemediğinde de aynı erişim kaybı oluşur. Yeni test yalnız JavaScript çalışırken paneli açıyor.",
+   "suggested_fix": "JavaScript yüklenmeden de kullanılabilen gerçek bir profil bağlantısını koruyun; dar ekran gizlemesini panel işleyicisi başarıyla bağlandıktan sonra etkinleştirin ve başlangıç düzeninin taşmamasını sağlayın. TR/EN için JavaScript kapalı ve gecikmiş yükleme senaryolarını teste ekleyin.",
+   "found_by": [
+    "codex"
+   ]
+  }
+ ],
+ "reviewer_verdicts": [
+  "REVISE"
+ ]
+}
+rc=0

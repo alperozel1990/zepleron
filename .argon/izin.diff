@@ -1,0 +1,1248 @@
+diff --git a/docs/izin-ulke/KURULUM.md b/docs/izin-ulke/KURULUM.md
+new file mode 100644
+index 00000000..9fc4cc7f
+--- /dev/null
++++ b/docs/izin-ulke/KURULUM.md
+@@ -0,0 +1,56 @@
++# Ülke kapısı: kurulum (sahip onayı ister, yapılmadı)
++
++Ne yapar: `GET /api/izin` → yalnız `{"tel":"ask"}` ya da `{"tel":"off"}`. IP yalnız nginx belleğinde ülkeye çevrilir; iki günlük de
++kapalı, arka servise geçmez, yanıtta ülke kodu yok. Türkiye, bilinmeyen ülke, eski / bozuk / olmayan veritabanı → `off`.
++Kurulmadan istemci zaten `off` görür (404): şerit çıkmaz, kayıt olmaz.
++
++| Dosya | İş |
++|---|---|
++| `portal/server/izin_ulke.py` | DB-IP Lite indirme, denetim, nginx dosyasını yazma, geri alma |
++| `portal/server/zepleron-izin-ulke.{service,timer}` | her gün 04:40-05:00 (Türkiye); ayda bir indirir, diğer günler denetler |
++| `docs/izin-ulke/ornek-nginx-izin.conf` | `/api/izin` bloğu ve `/api/tel/v1` ek satırı, ÖRNEK; hiçbir yere dahil değil |
++| `/etc/nginx/conf.d/zepleron-izin.conf` (sunucu) | betik üretir: `$izin_tel`'i tanımlar |
++
++## Sıra (tersi `nginx -t`'yi kırar)
++1. Modül: `apt install libnginx-mod-http-geoip2`, sonra `nginx -t`. **Denenmedi**: paketin sunucudaki nginx sürümüne uyduğu önce
++   `apt-get -s install libnginx-mod-http-geoip2` ile görülmeli (nginx'i yükseltmek ya da değiştirmek istiyorsa DUR).
++   `nginx -T | grep -n 'conf.d/\*.conf'` satır vermeli (http düzeyinde dahil).
++2. Betik dosyaları sunucuya gelince (main'e girince autopull getirir; nginx'e etkisi yok):
++   ```sh
++   python3 -I /var/www/zepleron/portal/server/izin_ulke.py guncelle     # "in use: dbip-YYYY-AA.mmdb"
++   python3 -I /var/www/zepleron/portal/server/izin_ulke.py durum
++   install -m 644 /var/www/zepleron/portal/server/zepleron-izin-ulke.{service,timer} /etc/systemd/system/
++   systemd-analyze verify /etc/systemd/system/zepleron-izin-ulke.service
++   systemctl daemon-reload && systemctl enable --now zepleron-izin-ulke.timer
++   ```
++3. Ancak şimdi `ornek-nginx-izin.conf`'taki blok `zepleron.conf`'a taşınır ve main'e girer; `tel-v1` girdiyse `if` satırı da eklenir.
++4. Denetim:
++   ```sh
++   curl -s https://zepleron.com/api/izin                                 # Türkiye'den: {"tel":"off"}
++   grep -c /api/izin /var/log/nginx/access.log                           # 0
++   ```
++   Yurt dışından (Türkiye dışındaki bir sunucudan) aynı istek `{"tel":"ask"}` vermeli.
++5. Bundan sonra bir oyuna `tel: true` verilebilir.
++
++## Geri alma
++| Durum | Komut (`izin_ulke.py …`) |
++|---|---|
++| Yeni ayın dosyası kötü | `geri` (o ay bir daha indirilmez) |
++| Ölçümü hemen durdur | `kapat` (günlük koşu açmaz), yeniden: `ac` |
++| Tamamen kaldır | önce `zepleron.conf` bloğu geri alınır, sonra `/etc/nginx/conf.d/zepleron-izin.conf` ve zamanlayıcı silinir, en son modül |
++
++## Güvenli düşüş
++- nginx dosyasında veritabanının geçerli olduğu 60 gün tek tek yazılıdır: betik hiç çalışmasa da 60. günden sonra yanıt `off`.
++- İndirilen dosya şunlardan geçmeden kullanılmaz: gzip CRC, ülke veritabanı türü, IPv6 ağacı, yapım tarihi, bilinen 8 adresin ülkesi,
++  4000 rastgele adres. Sonra `nginx -t`; geçmezse eski dosya geri gelir ve yükleme yapılmaz.
++- **Kalan risk:** kullanılan `.mmdb` elle silinir ya da diskte bozulursa çalışan nginx etkilenmez, ama o hâlde yeniden BAŞLATILIRSA modül dosyayı
++  açamaz ve site açılmaz. Günlük denetim bunu en geç bir günde yakalayıp `off` dosyasına geçer; elle: `izin_ulke.py kontrol`.
++- **Kalan risk:** VPN ve veritabanı hatası. Türk mobil adreslerinin yaklaşık %9'u yanlış ülke görünebilir (tasarım belgesindeki örneklem);
++  saat dilimi, tarayıcı dili ve sayfa dili kuralı bu yüzden duruyor.
++
++## Lisans
++DB-IP Lite, CC BY 4.0: `izin.js` yükleyen her sayfanın altında "IP Geolocation by DB-IP" bağlantısı (`build.py` `izin_atif()`).
++
++## Test
++`python3 portal/server/test_izin_ulke.py [gerçek.mmdb]`. nginx kısmı gerçek yerel nginx ile koşar; `geoip2` satırının yerini bir başlık tutar.
++**UNKNOWN:** `geoip2` modülünün kendisi (telefonda yok), sunucudaki paket ve systemd birimi.
+diff --git a/docs/izin-ulke/ornek-nginx-izin.conf b/docs/izin-ulke/ornek-nginx-izin.conf
+new file mode 100644
+index 00000000..54a6ffbf
+--- /dev/null
++++ b/docs/izin-ulke/ornek-nginx-izin.conf
+@@ -0,0 +1,18 @@
++# EXAMPLE, not included anywhere. Belongs in the main server { } of site/deploy/nginx/zepleron.conf, next to /api/olay, and only
++# AFTER izin_ulke.py wrote /etc/nginx/conf.d/zepleron-izin.conf on the server (it defines $izin_tel; without it nginx -t fails).
++
++    # Consent gate (izin.js): may this visitor be asked? The address is only looked up in nginx's memory: both logs off, nothing
++    # goes to a service behind it, and the answer never names a country.
++    location = /api/izin {
++        access_log off;
++        error_log /dev/null crit;
++        if ($request_method !~ "^(GET|HEAD)$") { return 405; }
++        include /var/www/zepleron/site/deploy/nginx/security-headers.conf;
++        add_header Cache-Control "no-store" always;
++        default_type application/json;
++        return 200 '{"tel":"$izin_tel"}';
++    }
++
++    # Second safety net, one line inside the existing "location = /api/tel/v1 { }" (branch tel-v1): a packet from Türkiye or from
++    # an unknown country is answered 204 and dropped before tel.py sees it.
++    #     if ($izin_tel = off) { return 204; }
+diff --git a/docs/izin.md b/docs/izin.md
+new file mode 100644
+index 00000000..d708981c
+--- /dev/null
++++ b/docs/izin.md
+@@ -0,0 +1,62 @@
++# Site geneli tek izin (`izin.js`)
++
++Tasarım: `zepleron/docs/site-izin-banner.md`; mesaj alanı: `portal-oyun-mesaj-sozlesmesi.md` (`init.consent`, `consent`). Dal `site-izin`, yayında değil.
++
++## Açma
++`games.json` oyununda `"tel": true` (yalnız `shell.game_exit: true` ile; `build.py` denetler). Yayında (`status: web`) böyle bir oyun
++yoksa hiçbir sayfa `izin.js` / `izin.css` yüklemez ve üretilen sayfalar aynı kalır.
++
++## Karar sırası (`zpIzin.durum().tel`)
++1. Türkiye işareti (saat dilimi Istanbul, tarayıcı dillerinde `tr`, sayfa dili TR; biri yeter) → `off`. K13 kapanınca `turkey()` değişir (`notice`).
++2. GPC → `denied`.
++3. Ülke kapısı `GET /api/izin` (1 ve 2'de istek yapılmaz): `ask` gelene kadar `pending`, şerit yok; `off`, hata, 3 sn → `off`. Yalnız
++   bellekte; eski "kabul" saklı kalır ama o ziyarette sayılmaz. Sunucu tarafı ve kurulum: `docs/izin-ulke/KURULUM.md`.
++4. AdSense etiketi kapalı (bugün) → bizim şerit: `granted` / `denied`, yanıt yoksa `pending`.
++5. Etiket açık (`ADSENSE_SCRIPT = True`) → bölge `__tcfapi`'den: `gdprApplies: true` → yalnız Google sorar, yanıt
++   `publisher.consents[10]`; `false` → bizim şerit; belirsiz ya da hata → `pending`, kimse sormaz.
++
++`off` ve GPC'de alt bilgi düğmesi bizim için açılmaz. Tarayıcı depolaması kapalıysa hiç sorulmaz (yanıt hatırlanamaz) ve kayıt yapılmaz.
++Yanıt başka sekmede değişirse açık oyuna da `consent` gider.
++
++## Reklam satırı yok
++Şerit yalnız hamle kaydını sorar (sahip kararı 21 Kasım: AB/BK/CH dışında reklam için pencere yok).
++
++## Metin (soru, düğmeler, bağlantı: Uyum D11 kesin metni; kalanı taslak)
++| | TR | EN |
++|---|---|---|
++| Soru | Oyunları geliştirmek için nasıl oynadığını (hamlelerin dahil) kaydedebilir miyiz? | May we record how you play, including your moves, to improve our games? |
++| Düğmeler | Hayır · Kabul | No · Accept |
++| Bağlantı | Ayrıntılar → `/gizlilik/` | Details → `/en/privacy/` |
++| Alt bilgiden açılınca | Şu anki seçimin: … | Your current choice: … |
++
++TR metin bugün hiçbir ziyaretçiye görünmez (TR sayfa → `off`); K13 için hazır. Çerez sayfası `zp.izin` satırı: `build.py` `IZIN_CEREZ`,
++yalnız tel oyunu varken eklenir.
++
++Uyum'un bakması gerekenler:
++- D13 bekliyor: yeniden sorma süresi (şimdi iki yanıt için de 12 ay), GPC, Google "own use" amacı, reklam satırı (sahip kararıyla kapandı).
++- Çerez sayfası "Analiz veya izleme amaçlı kendi çerezimiz ya da yerel kaydımız yoktur" diyor: oyun, gönderilmemiş hamleleri tarayıcıda
++  saklıyorsa bu cümle yanlış olur (Capy masası söylemeli).
++- Hamle kaydı gizlilik taslağı (`tel-v1`, `docs/taslak-gizlilik-tel-v1.md`) geri almayı yalnız oyundaki "Tanılama gönder" anahtarıyla
++  anlatıyor; alt bilgideki düğme de eklenmeli.
++
++## Gizlilik eki taslağı: ülke kontrolü (Uyum onayı bekler)
++`tel-v1`'deki `docs/taslak-gizlilik-tel-v1.md` "Türkiye" paragrafından sonra girer (o dal dondurulmuş, dokunulmadı).
++
++**TR:** Türkiye'den bağlananlara izin sormamak ve onlardan hamle kaydı almamak için bir ülke kontrolü yaparız. Cihaz ayarların Türkiye'yi göstermiyorsa, sayfa açılırken sunucumuz IP adresine
++bakarak hangi ülkeden bağlandığını tahmin eder ve yalnız "sorulabilir" ya da "sorulamaz" yanıtını verir. Bu sırada IP adresin ve ülken
++kaydedilmez, tarayıcına da yazılmaz. Ülke Türkiye ise ya da belirlenemiyorsa izin sorulmaz ve kayıt gönderilmez. Tahmin yanılabilir (örneğin VPN
++kullanıyorsan). Ülke bilgisi, sunucumuzda duran DB-IP veritabanından gelir; IP adresin DB-IP'ye gönderilmez.
++<a href="https://db-ip.com">IP Geolocation by DB-IP</a>
++
++**EN:** To avoid asking visitors in Türkiye and recording their moves, we check the country. If your device settings do not point to Türkiye, our server looks at your IP address when
++the page opens to estimate the country you connect from, and answers only "may ask" or "may not ask". Your IP address and country are not
++recorded in this step, nor written to your browser. If the country is Türkiye or cannot be determined, you are not asked and no record is sent.
++The estimate can be wrong (for example if you use a VPN). The country comes from a DB-IP database kept on our server; your IP address is not
++sent to DB-IP. <a href="https://db-ip.com">IP Geolocation by DB-IP</a>
++
++## Bilinmeyen
++- Google yayıncı amacının `publisher.consents[10]`'a düştüğü gerçek CMP ile görülmedi; düşmezse sonuç `denied`, kayıt yok.
++- Gerçek CMP'nin arayüzü `.fc-consent-root` varsayıldı (portal.js ile aynı); o öğe sayfadayken bizim şerit gizli.
++
++## Test
++`python3 portal/test_izin.py [klasör]`; parçalar: `BOLUM=karar,kapi,oyun,tcf,yerlesim-en,yerlesim-tr`. Köprü: `python3 portal/test_oyun_kopru.py`.
+diff --git a/portal/build.py b/portal/build.py
+index 1a0b3535..76390874 100644
+--- a/portal/build.py
++++ b/portal/build.py
+@@ -439,7 +439,7 @@ def head(lang, title, desc, path, alts, image, extra="", ads=True, kesif=True):
+ <meta name="twitter:card" content="summary_large_image">
+ <link rel="stylesheet" href="{v('/assets/portal/portal.css')}">
+ <link rel="stylesheet" href="{v('/assets/portal/rastgele.css')}">
+-{profil_css()}{kesif_css() if kesif else ''}<meta name="google-adsense-account" content="{ADSENSE}">
++{profil_css()}{kesif_css() if kesif else ''}{izin_css()}<meta name="google-adsense-account" content="{ADSENSE}">
+ {ad_scripts() if ads else ''}{extra}</head>"""
+ 
+ 
+@@ -814,13 +814,51 @@ def foot_stores(lang):
+     return f'  <div class="foot__stores">{out}</div>\n' if out else ""
+ 
+ 
++def tel_var():
++    """A published game records moves (games.json "tel": true): only then does the site ask for consent (izin.js)."""
++    return any(g.get("tel") is True and g["status"] == "web" for g in GAMES)
++
++
++def izin_css():
++    """The consent strip's stylesheet, in <head> like the others (izin() adds the script)."""
++    return f'<link rel="stylesheet" href="{v("/assets/portal/izin.css")}">\n' if tel_var() else ""
++
++
++def izin():
++    """The consent strip's script (its stylesheet: head()), first of the deferred scripts (oyun-kopru.js and portal.js come after). Nothing at all
++    without such a game. "google" (AdSense tag on): Google's CMP asks in the EEA/UK/CH, izin.js reads its answer."""
++    if not tel_var():
++        return ""
++    return (f'\n<script src="{v("/assets/portal/izin.js")}" data-saglayici="{"google" if ADSENSE_SCRIPT else "zp"}" defer></script>')
++
++
++def izin_atif():
++    """Attribution of the country database behind /api/izin (CC BY 4.0), on every page that loads izin.js."""
++    return ('  <a class="izin-atif" href="https://db-ip.com" target="_blank" rel="noopener">IP Geolocation by DB-IP</a>\n'
++            if tel_var() else "")
++
++
++# Cookie page row for zp.izin, added after the zp.pwa.kapat row while tel_var(). DRAFT until Uyum approves (docs/izin.md).
++IZIN_CEREZ = {
++    "tr": "<li><code>zp.izin</code> — Hamle kaydı için verdiğin yanıt (kabul ya da hayır) ve tarihi; tarayıcıda (localStorage) tutulur, "
++          "kimlik içermez, sunucuya gönderilmez; 12 ay sonra yeniden sorulur</li>",
++    "en": "<li><code>zp.izin</code> — Your answer about move recording (accept or no) and its date; kept in the browser (localStorage), "
++          "contains no identifier, is not sent to our server; asked again after 12 months</li>"}
++
++
++def izin_cerez(lang, body):
++    row = re.search(r"<li><code>zp\.pwa\.kapat</code>.*?</li>\n", body)
++    assert row, f"cookies.{lang}.html: the zp.pwa.kapat row moved, see izin_cerez()"
++    return body.replace(row.group(0), row.group(0) + IZIN_CEREZ[lang] + "\n")
++
++
+ def footer(lang, kesif=True):
+     t = T[lang]
+     return f"""<footer class="foot">
+ {foot_stores(lang)}{foot_social(lang)}  <a href="{t['studio']}">{t['studio_l']}</a>
+   <a href="{t['studio']}#contact">{t['contact']}</a>
+-{legal_links(lang)}  <span>{t['footer']}</span>
+-</footer>""" + (f"\n{tabbar(lang)}" if kesif else "")
++{legal_links(lang)}{izin_atif()}  <span>{t['footer']}</span>
++</footer>""" + (f"\n{tabbar(lang)}" if kesif else "") + izin()
+ 
+ 
+ def tabbar(lang):
+@@ -2178,6 +2216,8 @@ def legal_page(lang, name):
+     body = LEGAL_SRC[(tr, en)[lang == "en"]].read_text(encoding="utf-8")
+     for g in GAMES:                             # per-language game name (see use_lang)
+         body = body.replace(g["_name"], g["name"])
++    if name == "cookies" and tel_var():
++        body = izin_cerez(lang, body)
+     return f"""{head(lang, meta['title'], meta['description'], (tr, en)[lang == 'en'], alt_links(tr, en), '/assets/img/og.jpg', kesif=False)}
+ <body class="delpage legalpage">
+ {topbar(lang, (en, tr)[lang == 'en'])}
+@@ -2247,6 +2287,8 @@ def check():
+             f"{g['id']}: shell.exit_strip must be true or false and needs confirm_exit true (it opens the question)"
+         assert type(sh.get("game_exit", False)) is bool and (not sh.get("game_exit") or cikis(g)), \
+             f"{g['id']}: shell.game_exit must be true or false and needs confirm_exit true (Back must ask)"
++        assert type(g.get("tel", False)) is bool and (not g.get("tel") or oyun_kopru(g)), \
++            f"{g['id']}: tel (move recording) must be true or false and needs shell.game_exit true (the answer reaches the game in init)"
+         assert not (sh.get("game_exit") and sh.get("phone_tabs") is False), \
+             f"{g['id']}: shell.game_exit cannot go with phone_tabs false (the tabs are the way out until the game says ready)"
+         assert not {"side", "top", "top_portrait", "side_portrait"} & set(sh), \
+diff --git a/portal/server/izin_ulke.py b/portal/server/izin_ulke.py
+new file mode 100644
+index 00000000..22cfd52d
+--- /dev/null
++++ b/portal/server/izin_ulke.py
+@@ -0,0 +1,302 @@
++#!/usr/bin/env python3
++"""Country gate of the site's consent strip (docs/izin-ulke/KURULUM.md): keeps the DB-IP Lite country database and the
++nginx file that turns a visitor's country into $izin_tel = ask / off. Runs as root on the web server, standard library only.
++  guncelle   daily timer: this month's file once a month (download, check, nginx -t, reload); otherwise the same as kontrol
++  kontrol    the file in use is there, unchanged and under 60 days old; if not, the gate goes to off
++  geri       back to the previous file; the month given up is not downloaded again
++  kapat / ac gate off by hand / on again
++  durum      what is in use (changes nothing)
++Every doubt means off: nobody is asked and nothing is recorded. The nginx file lists the days on which the database counts
++as fresh, so the gate closes by itself after 60 days even if this script never runs again.
++Exit: 0 done, 1 something is wrong (the message says what, the gate is safe)."""
++import datetime as dt, gzip, hashlib, io, ipaddress, os, random, re, subprocess, sys, tempfile, urllib.parse, urllib.request
++from pathlib import Path
++
++DIR = Path(os.environ.get("IZIN_DIR", "/var/lib/zepleron/izin"))
++CONF = Path(os.environ.get("IZIN_CONF", "/etc/nginx/conf.d/zepleron-izin.conf"))      # http level, before sites-enabled
++URL = os.environ.get("IZIN_URL", "https://download.db-ip.com/free/dbip-country-lite-{}.mmdb.gz")
++TEST = os.environ.get("IZIN_NGINX_T", "nginx -t").split()
++RELOAD = os.environ.get("IZIN_RELOAD", "systemctl reload nginx").split()
++DAYS, MAX_GZ, MAX_DB = 60, 40_000_000, 120_000_000
++NO_COUNTRY = "ZZ|XX|EU|AP|A1|A2|O1|T1"                      # codes that name no country
++# Public addresses whose country has been the same for years (name servers, universities, RIPE).
++KNOWN = {"195.175.39.39": "TR", "212.156.4.4": "TR", "78.160.0.1": "TR", "144.122.199.90": "TR", "2001:a98::1": "TR",
++         "8.8.8.8": "US", "2001:638::1": "DE", "193.0.6.139": "NL"}
++
++
++class Bad(Exception):
++    pass
++
++
++class Mmdb:
++    """Just enough of the MaxMind DB format 2.0 to read metadata and look an address up."""
++    MARK = b"\xab\xcd\xefMaxMind.com"
++
++    def __init__(self, data):
++        at = data.rfind(self.MARK)
++        if at < 0:
++            raise Bad("not a MaxMind DB file")
++        self.d = data
++        self.meta = self.read(at + len(self.MARK), at + len(self.MARK))[0]
++        self.n, self.bits = self.meta["node_count"], self.meta["record_size"]
++        if self.bits not in (24, 28, 32):
++            raise Bad("record size")
++        self.data = self.n * self.bits // 4 + 16
++        if self.data > at:
++            raise Bad("truncated")
++
++    def read(self, i, base, deep=0):
++        if deep > 20:
++            raise Bad("nesting")
++        d = self.d; c = d[i]; i += 1; t = c >> 5
++        if t == 1:
++            s, v = c >> 3 & 3, c & 7
++            p = int.from_bytes(d[i:i + s + 1], "big") + ((v << 8 * (s + 1)) if s < 3 else 0) + (0, 2048, 526336, 0)[s]
++            return self.read(base + p, base, deep + 1)[0], i + s + 1
++        if t == 0:
++            t = 7 + d[i]; i += 1
++        n = c & 31
++        if n > 28:
++            k = n - 28; n = int.from_bytes(d[i:i + k], "big") + (0, 29, 285, 65821)[k]; i += k
++        if t == 7:
++            out = {}
++            for _ in range(n):
++                k, i = self.read(i, base, deep + 1); out[k], i = self.read(i, base, deep + 1)
++            return out, i
++        if t == 11:
++            out = []
++            for _ in range(n):
++                v, i = self.read(i, base, deep + 1); out.append(v)
++            return out, i
++        if t == 14:
++            return bool(n), i
++        b = d[i:i + n]
++        if len(b) < n:
++            raise Bad("truncated")
++        return (b.decode() if t == 2 else int.from_bytes(b, "big") if t in (5, 6, 8, 9, 10) else b), i + n
++
++    def country(self, ip):
++        a = ipaddress.ip_address(ip); node, x = 0, int(a)      # an IPv4 address is ::a.b.c.d in an IPv6 tree
++        w = self.bits // 4
++        for i in range(127, -1, -1) if self.meta["ip_version"] == 6 else range(31, -1, -1):
++            b = self.d[node * w:node * w + w]; right = x >> i & 1
++            if self.bits == 28:
++                node = (b[3] >> 4 << 24 | int.from_bytes(b[:3], "big")) if not right else ((b[3] & 15) << 24 | int.from_bytes(b[4:], "big"))
++            else:
++                node = int.from_bytes(b[w // 2:] if right else b[:w // 2], "big")
++            if node == self.n:
++                return ""
++            if node > self.n:
++                v = self.read(node - self.n + self.data - 16, self.data)[0]
++                return (v.get("country") or {}).get("iso_code", "")
++        raise Bad("tree")
++
++
++def today():
++    return dt.date.fromisoformat(os.environ["IZIN_BUGUN"]) if "IZIN_BUGUN" in os.environ else dt.datetime.now(dt.timezone.utc).date()
++
++
++def examine(data):
++    """The database's build day; Bad if it is not a fresh, sane country database."""
++    try:
++        db = Mmdb(data); m = db.meta
++        built = dt.datetime.fromtimestamp(m["build_epoch"], dt.timezone.utc).date()
++        if "Country" not in m["database_type"] or m["ip_version"] != 6:
++            raise Bad(f"wrong kind: {m['database_type']}, IPv{m['ip_version']}")
++        age = (today() - built).days
++        if not -2 <= age < DAYS:
++            raise Bad(f"built {built}, {age} days ago (limit {DAYS})")
++        wrong = [f"{ip}={db.country(ip) or '-'}" for ip, c in KNOWN.items() if db.country(ip) != c]
++        if len(wrong) > 1:                                     # one address may have moved
++            raise Bad("known addresses: " + ", ".join(wrong))
++        r = random.Random(1); got = [db.country(ipaddress.IPv4Address(r.randrange(1 << 24, 224 << 24))) for _ in range(4000)]
++        named = [c for c in got if re.fullmatch("[A-Z]{2}", c) and c != "ZZ"]
++        if len(named) < 3200 or len(set(named)) < 40:
++            raise Bad(f"only {len(named)} of 4000 addresses have a country ({len(set(named))} countries)")
++        return built
++    except Bad:
++        raise
++    except Exception as e:                                     # any other failure while reading = a damaged file
++        raise Bad(f"unreadable ({type(e).__name__})")
++
++
++def conf_on(path, built):
++    days = "".join(f"    {built + dt.timedelta(d)} 1;\n" for d in range(-2, DAYS))
++    return f"""# GENERATED by portal/server/izin_ulke.py: do not edit. Database: {path.name}, built {built}.
++# IP Geolocation by DB-IP (https://db-ip.com), CC BY 4.0. $izin_tel: ask = the consent strip may ask, off = nothing.
++geoip2 {path} {{
++    $izin_ulke default=ZZ country iso_code;
++}}
++map $time_iso8601 $izin_gun {{
++    default "";
++    "~^(?<izin_g>\\d\\d\\d\\d-\\d\\d-\\d\\d)T" $izin_g;
++}}
++map $izin_gun $izin_taze {{
++    default 0;
++{days}}}
++map "$izin_taze:$izin_ulke" $izin_tel {{
++    default off;
++    "~^1:(TR|{NO_COUNTRY})$" off;
++    "~^1:[A-Z][A-Z]$" ask;
++}}
++"""
++
++
++CONF_OFF = """# GENERATED by portal/server/izin_ulke.py: do not edit. No usable country database (or closed by hand): always off.
++map $remote_addr $izin_tel {
++    default off;
++}
++"""
++
++
++def put(path, data):
++    """Atomic write (a reader sees the old or the new file, never half of one)."""
++    path.parent.mkdir(parents=True, exist_ok=True)
++    fd, tmp = tempfile.mkstemp(dir=path.parent, prefix=".yeni-")
++    try:
++        with os.fdopen(fd, "wb") as f:
++            f.write(data); f.flush(); os.fsync(f.fileno())
++        os.chmod(tmp, 0o644); os.replace(tmp, path)
++    except BaseException:
++        os.unlink(tmp); raise
++
++
++def apply(text, force=False):
++    """Write the nginx file, test the whole configuration, reload. A failing test puts the old file back.
++    force: the database behind the same path is new, so nginx must open it again."""
++    old = CONF.read_bytes() if CONF.exists() else None
++    if old == text.encode() and not force:
++        return
++    put(CONF, text.encode())
++    r = subprocess.run(TEST, capture_output=True, text=True)
++    if r.returncode:
++        CONF.unlink() if old is None else put(CONF, old)
++        raise Bad("nginx -t failed, old file is back: " + r.stderr.strip()[-300:])
++    if subprocess.run(RELOAD).returncode:
++        raise Bad("nginx reload failed (the file on disk is good)")
++
++
++def files():
++    return sorted(DIR.glob("dbip-????-??.mmdb"), reverse=True)
++
++
++def current():
++    m = re.search(r"^geoip2 (\S+) \{", CONF.read_text(), re.M) if CONF.exists() else None
++    return Path(m.group(1)) if m else None
++
++
++def month(p):
++    return p.name[5:12]
++
++
++def skipped():
++    f = DIR / "atla"
++    return f.read_text().split() if f.exists() else []
++
++
++def load(p):
++    """Build day of an installed file; Bad if it is gone, changed on disk, damaged or old."""
++    try:
++        data = p.read_bytes(); sha = p.with_suffix(".sha256").read_text().strip()
++    except OSError:
++        raise Bad(f"{p.name}: missing")
++    if hashlib.sha256(data).hexdigest() != sha:
++        raise Bad(f"{p.name}: changed on disk")
++    return examine(data)
++
++
++def use(p, force=False):
++    apply(conf_on(p, load(p)), force); print(f"in use: {p.name}")
++
++
++def kontrol():
++    if (DIR / "kapali").exists():
++        apply(CONF_OFF); print("closed by hand (kapat): off"); return
++    p = current()
++    if p is None:                                              # off, or never installed: is there a good file after all?
++        for p in files():
++            if month(p) not in skipped():
++                try: use(p); return
++                except Bad as e: print(e, file=sys.stderr)
++        apply(CONF_OFF); raise Bad("no usable database: off")
++    try:
++        load(p)
++    except Bad as e:
++        apply(CONF_OFF); raise Bad(f"{e}: off")
++    print(f"in use: {p.name}")
++
++
++def fetch(ym):
++    url = URL.format(ym); https = url.startswith("https://")
++    with urllib.request.urlopen(urllib.request.Request(url, headers={"User-Agent": "Mozilla/5.0"}), timeout=60) as r:
++        if https and urllib.parse.urlsplit(r.url).scheme != "https":
++            raise Bad("redirected away from https")
++        gz = r.read(MAX_GZ + 1)
++    if len(gz) > MAX_GZ:
++        raise Bad("download too large")
++    data = gzip.GzipFile(fileobj=io.BytesIO(gz)).read(MAX_DB + 1)     # also checks the CRC
++    if len(data) > MAX_DB:
++        raise Bad("database too large")
++    return data
++
++
++def guncelle():
++    t = today(); last = t.replace(day=1) - dt.timedelta(1); err = ""
++    new = False
++    for ym in (f"{t:%Y-%m}", f"{last:%Y-%m}"):
++        p = DIR / f"dbip-{ym}.mmdb"
++        if ym in skipped() or (DIR / "kapali").exists():
++            continue
++        try:
++            load(p); break                                     # already here and good
++        except Bad:
++            pass
++        try:
++            data = fetch(ym); examine(data)
++            put(p, data); put(p.with_suffix(".sha256"), hashlib.sha256(data).hexdigest().encode()); new = True; break
++        except (OSError, EOFError, Bad) as e:                  # OSError covers URL and gzip errors
++            err = err or f"{ym}: {e}"; print(f"{ym}: {e}", file=sys.stderr)
++    else:
++        kontrol()
++        if err: raise Bad("no new database: " + err)
++        return
++    use(p, new)
++    for old in files()[2:]:                                    # keep the one before, for "geri"
++        old.unlink(); old.with_suffix(".sha256").unlink(missing_ok=True)
++
++
++def geri():
++    now = current()
++    older = [p for p in files() if now is None or p.name < now.name]
++    if now is not None:
++        put(DIR / "atla", "\n".join(sorted({*skipped(), month(now)})).encode())
++    for p in older:
++        try: use(p); return
++        except Bad as e: print(e, file=sys.stderr)
++    apply(CONF_OFF); raise Bad("no older usable database: off")
++
++
++def kapat():
++    put(DIR / "kapali", b""); apply(CONF_OFF); print("off")
++
++
++def ac():
++    (DIR / "kapali").unlink(missing_ok=True); kontrol()
++
++
++def durum():
++    p = current(); print("in use:", p.name if p else "none (off)", "| closed by hand" if (DIR / "kapali").exists() else "")
++    for f in files():
++        try: print(f"  {f.name}: good, built {load(f)}")
++        except Bad as e: print(f"  {e}")
++    if skipped(): print("  not downloaded again:", *skipped())
++
++
++if __name__ == "__main__":
++    cmds = {f.__name__: f for f in (guncelle, kontrol, geri, kapat, ac, durum)}
++    if len(sys.argv) != 2 or sys.argv[1] not in cmds:
++        sys.exit(__doc__)
++    try:
++        cmds[sys.argv[1]]()
++    except (Bad, OSError) as e:
++        print(f"izin_ulke: {e}", file=sys.stderr); sys.exit(1)
+diff --git a/portal/server/test_izin_ulke.py b/portal/server/test_izin_ulke.py
+new file mode 100644
+index 00000000..dded98e8
+--- /dev/null
++++ b/portal/server/test_izin_ulke.py
+@@ -0,0 +1,133 @@
++#!/usr/bin/env python3
++"""Country gate test: izin_ulke.py (download, checks, freshness, going back) and the nginx answer.
++usage: python3 portal/server/test_izin_ulke.py [REAL.mmdb]     no network; a small made-up database, plus a real one if given.
++nginx part: the generated file on a real local nginx, with a header standing in for the geoip2 lookup (module not needed)."""
++import datetime as dt, gzip, http.client, http.server, ipaddress, os, re, shutil, socket, struct, subprocess, sys, tempfile, threading, time
++from pathlib import Path
++HERE = Path(__file__).resolve().parent; sys.path.insert(0, str(HERE)); import izin_ulke as z
++sonuc = []
++def ok(ad, kosul, ek=""):
++    sonuc.append(bool(kosul)); print(("ok   " if kosul else "FAIL ") + ad + (f"  [{ek}]" if ek != "" and not kosul else ""), flush=True)
++
++# ---- a tiny MaxMind DB writer ----
++def enc(v):
++    if isinstance(v, dict): return bytes([0xE0 | len(v)]) + b"".join(enc(k) + enc(x) for k, x in v.items())
++    if isinstance(v, str): return bytes([0x40 | len(v)]) + v.encode()
++    b = v.to_bytes((v.bit_length() + 7) // 8, "big"); return (bytes([0xC0 | len(b)]) if v < 1 << 32 else bytes([len(b), 2])) + b
++def make(built, kind="DBIP-Country-Lite", known=z.KNOWN, empty=False, v=6):
++    root = [None, None]
++    def put(net, val):
++        n = ipaddress.ip_network(net); x = int(n.network_address); depth = n.prefixlen + (96 if n.version == 4 else 0); node = root
++        for i in range(depth - 1):
++            b = x >> (127 - i) & 1
++            if not isinstance(node[b], list): node[b] = [node[b], node[b]]
++            node = node[b]
++        node[x >> (128 - depth) & 1] = val
++    codes = [a + b for a in "ABCDEFGH" for b in "KLMNRS"]
++    if not empty: [put(f"{i}.0.0.0/8", codes[i % len(codes)]) for i in range(1, 224)]
++    for ip, c in known.items(): put(ip, c)
++    nodes, vals, data = [], {}, b""
++    def walk(n): nodes.append(n); [walk(c) for c in n if isinstance(c, list)]
++    walk(root); no = {id(n): i for i, n in enumerate(nodes)}; tree = b""
++    for n in nodes:
++        for c in n:
++            if isinstance(c, list): r = no[id(c)]
++            elif c is None: r = len(nodes)
++            else:
++                if c not in vals: vals[c] = len(data); data += enc({"country": {"iso_code": c}})
++                r = len(nodes) + 16 + vals[c]
++            tree += r.to_bytes(3, "big")
++    ep = int(dt.datetime(built.year, built.month, built.day, 3, tzinfo=dt.timezone.utc).timestamp())
++    return tree + bytes(16) + data + z.Mmdb.MARK + enc({"node_count": len(nodes), "record_size": 24, "ip_version": v, "database_type": kind, "build_epoch": ep})
++
++T = dt.date(2026, 12, 23); os.environ["IZIN_BUGUN"] = str(T); D = dt.date
++def bad(data):
++    try: z.examine(data); return ""
++    except z.Bad as e: return str(e)
++good = make(D(2026, 12, 1))
++ok("iyi veritabanı kabul", z.examine(good) == D(2026, 12, 1))
++ok("59 günlük kabul, 60 günlük ret", not bad(make(T - dt.timedelta(59))) and "60 days" in bad(make(T - dt.timedelta(60))))
++ok("gelecek tarihli ret", bad(make(T + dt.timedelta(9))))
++ok("ülke veritabanı değil / IPv4 / boş ret", bad(make(T, kind="DBIP-City-Lite")) and bad(make(T, v=4)) and bad(make(T, empty=True)))
++ok("bilinen adresler yanlışsa ret (biri kayabilir)", bad(make(T, known={**z.KNOWN, "78.160.0.1": "DE", "8.8.8.8": "TR"})) and not bad(make(T, known={**z.KNOWN, "8.8.8.8": "CA"})))
++ok("kesik, çöp, boş dosya ret", all(bad(x) for x in (good[:len(good) // 2], good[200:], b"", b"<html>", os.urandom(5000), good[:-40])))
++if len(sys.argv) > 1:
++    del os.environ["IZIN_BUGUN"]; r = z.examine(Path(sys.argv[1]).read_bytes()); ok(f"gerçek DB-IP dosyası ({r}) kabul", True); os.environ["IZIN_BUGUN"] = str(T)
++
++# ---- the commands, with a local "DB-IP" and stand-ins for nginx -t / reload ----
++w = Path(tempfile.mkdtemp(prefix="izin-ulke-")); web = {}; istek = []
++class Q(http.server.BaseHTTPRequestHandler):
++    def log_message(self, *a): pass
++    def do_GET(self):
++        istek.append(self.path); b = web.get(self.path); self.send_response(200 if b is not None else 404); self.end_headers(); self.wfile.write(b or b"yok")
++srv = http.server.ThreadingHTTPServer(("127.0.0.1", 0), Q); threading.Thread(target=srv.serve_forever, daemon=True).start()
++conf, d = w / "nginx/zepleron-izin.conf", w / "veri"
++(w / "t.sh").write_text(f'[ -e {w}/bozuk ] && {{ echo "emerg: x" >&2; exit 1; }}; f=$(sed -n "s/^geoip2 \\([^ ]*\\) .*/\\1/p" {conf}); [ -z "$f" ] || [ -r "$f" ]')
++(w / "r.sh").write_text(f"echo x >> {w}/reload")
++def run(cmd, gun=T):
++    r = subprocess.run([sys.executable, "-I", str(HERE / "izin_ulke.py"), cmd], capture_output=True, text=True, env={**os.environ, "IZIN_DIR": str(d), "IZIN_CONF": str(conf), "IZIN_BUGUN": str(gun),
++        "IZIN_URL": f"http://127.0.0.1:{srv.server_address[1]}/{{}}", "IZIN_NGINX_T": f"sh {w}/t.sh", "IZIN_RELOAD": f"sh {w}/r.sh"})
++    return r.returncode, r.stdout + r.stderr
++yuk = lambda: len((w / "reload").read_text().split()) if (w / "reload").exists() else 0
++db = lambda: (re.findall(r"^geoip2 \S*/(\S+) \{", conf.read_text(), re.M) or ["off"])[0]
++try:
++    r = run("guncelle"); ok("indirme yok (404): off, çıkış 1", r[0] == 1 and db() == "off" and istek == ["/2026-12", "/2026-11"], r)
++    web["/2026-11"] = gzip.compress(make(D(2026, 11, 1))); r = run("guncelle"); ok("bu ay yoksa geçen ayınki kurulur", r[0] == 0 and db() == "dbip-2026-11.mmdb", r)
++    web["/2026-12"] = gzip.compress(good); r = run("guncelle"); ok("bu ayınki çıkınca ona geçer", r[0] == 0 and db() == "dbip-2026-12.mmdb", r)
++    istek.clear(); n = yuk(); r = run("guncelle"); ok("aynı ay: indirme yok, yeniden yükleme yok", r[0] == 0 and not istek and yuk() == n, r)
++    r = run("geri"); ok("geri: önceki dosya", r[0] == 0 and db() == "dbip-2026-11.mmdb", r)
++    istek.clear(); r = run("guncelle"); ok("geri alınan ay yeniden indirilmez", r[0] == 0 and db() == "dbip-2026-11.mmdb" and "/2026-12" not in istek, [r, istek])
++    for ad, b in (("bozuk gzip", b"\x1f\x8b" + bytes(50)), ("kesik gzip", gzip.compress(good)[:-300]), ("HTML", b"<html>"), ("yanlış tür", gzip.compress(make(D(2027, 1, 1), kind="X")))):
++        web["/2027-01"] = b; r = run("guncelle", D(2026, 12, 30) + dt.timedelta(3)); ok(f"yeni ay {ad}: dosya alınmaz, off (Kasım dosyası 60 günü geçti)", r[0] == 1 and db() == "off" and not (d / "dbip-2027-01.mmdb").exists(), r)
++    web["/2027-01"] = gzip.compress(make(D(2027, 1, 1))); r = run("guncelle", D(2027, 1, 2)); ok("yeni ay: kurulur, en çok 2 dosya kalır", r[0] == 0 and db() == "dbip-2027-01.mmdb" and len(list(d.glob("dbip-*.mmdb"))) == 2, r)
++    J = D(2027, 1, 2); f = d / "dbip-2027-01.mmdb"; iyi = f.read_bytes(); f.write_bytes(iyi[:900] + bytes([iyi[900] ^ 255]) + iyi[901:])
++    r = run("kontrol", J); ok("diskte değişmiş dosya: off", r[0] == 1 and db() == "off", r)
++    n = yuk(); r = run("guncelle", J); ok("ertesi koşu yeniden indirir ve açar", r[0] == 0 and db() == "dbip-2027-01.mmdb" and yuk() == n + 1, r)
++    f.write_bytes(b"x"); n = yuk(); r = run("guncelle", J); ok("bozuk dosya aynı koşuda yenilenir, nginx yeniden yüklenir", r[0] == 0 and f.read_bytes() == iyi and yuk() == n + 1, r)
++    f.unlink(); r = run("kontrol", J); ok("dosya silinmiş: off", r[0] == 1 and db() == "off", r); run("guncelle", J)
++    r = run("kontrol", D(2027, 3, 3)); ok("60 günü geçmiş dosya: off", r[0] == 1 and db() == "off", r); run("guncelle", J)
++    r = run("kapat", J); a = db(); r2 = run("guncelle", J); b = db(); r3 = run("ac", J); ok("kapat kalıcı (günlük koşu açmaz), ac geri açar", (a, b, db()) == ("off", "off", "dbip-2027-01.mmdb"), [r, r2, r3])
++    eski = conf.read_text(); (w / "bozuk").touch(); n = yuk(); r = run("kapat", J); ok("nginx -t kalırsa eski dosya geri gelir, yükleme yok", r[0] == 1 and conf.read_text() == eski and yuk() == n, r); (w / "bozuk").unlink(); (d / "kapali").unlink()
++    r = run("durum", J); ok("durum çalışır, bir şey değiştirmez", r[0] == 0 and "in use: dbip-2027-01" in r[1] and conf.read_text() == eski, r)
++    ok("yarım dosya kalmadı", not list(w.rglob(".yeni-*")))
++
++    # ---- nginx ----
++    if not shutil.which("nginx"): print("SKIPPED: no nginx here")
++    else:
++        ORNEK = (HERE.parents[1] / "docs/izin-ulke/ornek-nginx-izin.conf").read_text(); blok = ORNEK[ORNEK.index("location = /api/izin {"):]; blok = blok[:blok.index("\n    }") + 6]
++        blok = re.sub(r"include [^;]+;", 'add_header X-Content-Type-Options "nosniff" always;', blok); kural = re.search(r"#\s+(if \(\$izin_tel = off\).*)", ORNEK).group(1)
++        geldi = []
++        class Tel(http.server.BaseHTTPRequestHandler):
++            def log_message(self, *a): pass
++            def do_POST(self): geldi.append(self.rfile.read(int(self.headers["Content-Length"]))); self.send_response(204); self.end_headers()
++        tel = http.server.ThreadingHTTPServer(("127.0.0.1", 0), Tel); threading.Thread(target=tel.serve_forever, daemon=True).start()
++        gercek = dt.datetime.now().date()
++        def nginx(text, is_):
++            g = w / "n"; shutil.rmtree(g, ignore_errors=True); g.mkdir()
++            text, k = re.subn(r"geoip2 \S+ \{.*?\n\}", 'map $http_x_ulke $izin_ulke { default $http_x_ulke; "" ZZ; }', text, flags=re.S)
++            with socket.socket() as s: s.bind(("127.0.0.1", 0)); port = s.getsockname()[1]
++            tmp = " ".join(f"{x}_temp_path {g}/{x};" for x in ("client_body", "proxy", "fastcgi", "uwsgi", "scgi"))
++            (g / "n.conf").write_text(f"pid {g}/pid; error_log {g}/hata; events {{}} http {{ access_log {g}/erisim; {tmp}\n{text}\nserver {{ listen 127.0.0.1:{port};\n{blok}\n"
++                f"location = /api/tel/v1 {{ access_log off; error_log /dev/null crit; {kural} proxy_pass http://127.0.0.1:{tel.server_address[1]}; }} }} }}")
++            cmd = ["nginx", "-p", str(g), "-c", str(g / "n.conf"), "-e", str(g / "hata")]; subprocess.run(cmd, check=True); time.sleep(0.4)
++            def al(ulke=None, m="GET", p="/api/izin", body=None):
++                c = http.client.HTTPConnection("127.0.0.1", port, timeout=5); c.request(m, p, body, {"X-Ulke": ulke} if ulke else {}); r = c.getresponse(); return r.status, r.read().decode(), dict(r.getheaders())
++            try: return is_(al, g, k)
++            finally: subprocess.run(cmd + ["-s", "stop"]); time.sleep(0.3)
++        A, O = '{"tel":"ask"}', '{"tel":"off"}'
++        def taze(al, g, k):
++            ok("nginx: geoip2 bloğu üretilen dosyada bir kez", k == 1)
++            ok("nginx: DE, US, GB, CY ask", all(al(u)[:2] == (200, A) for u in ("DE", "US", "GB", "CY")))
++            ok("nginx: TR, ZZ, boş ve ülke olmayan kodlar off", all(al(u)[:2] == (200, O) for u in ("TR", "ZZ", None, "EU", "AP", "XX", "T1", "A1", "tr", "TUR", "D")))
++            s, b, h = al("DE"); ok("nginx: no-store, JSON, ülke kodu yanıtta ve başlıklarda yok", h.get("Cache-Control") == "no-store" and h["Content-Type"] == "application/json" and "DE" not in b + str({k: x for k, x in h.items() if k != "Date"}), h)
++            ok("nginx: POST 405, HEAD boş", al("DE", "POST")[0] == 405 and al("DE", "HEAD")[:2] == (200, ""))
++            geldi.clear(); r = [al(u, "POST", "/api/tel/v1", "{}")[0] for u in ("TR", "ZZ", None, "DE")]
++            ok("nginx: tel paketi TR/bilinmeyen 204 ve arkaya geçmez, DE geçer", r == [204] * 4 and len(geldi) == 1, [r, geldi])
++            ok("nginx: erişim günlüğü boş, hata günlüğünde istemci yok", (g / "erisim").read_text() == "" and "client" not in (g / "hata").read_text())
++        nginx(z.conf_on(Path("/x/dbip-2026-12.mmdb"), gercek - dt.timedelta(30)), taze)
++        nginx(z.conf_on(Path("/x/dbip-2026-12.mmdb"), gercek - dt.timedelta(58)), lambda al, g, k: ok("nginx: 58 günlük dosya ask", al("DE")[1] == A))
++        nginx(z.conf_on(Path("/x/dbip-2026-12.mmdb"), gercek - dt.timedelta(61)), lambda al, g, k: ok("nginx: 61 günlük dosya betik çalışmasa da off", al("DE")[1] == O and al("TR")[1] == O))
++        nginx(z.CONF_OFF, lambda al, g, k: ok("nginx: kapalı dosya modülsüz çalışır, herkes off", k == 0 and al("DE")[1] == O))
++finally:
++    srv.shutdown(); shutil.rmtree(w, ignore_errors=True)
++print(f"ÜLKE KAPISI TESTİ: {'GEÇTİ' if all(sonuc) else 'KALDI'} ({sum(sonuc)}/{len(sonuc)})"); sys.exit(0 if all(sonuc) else 1)
+diff --git a/portal/server/zepleron-izin-ulke.service b/portal/server/zepleron-izin-ulke.service
+new file mode 100644
+index 00000000..04feb87a
+--- /dev/null
++++ b/portal/server/zepleron-izin-ulke.service
+@@ -0,0 +1,18 @@
++# Country database of the consent gate: download once a month, check every day (izin_ulke.py; docs/izin-ulke/KURULUM.md).
++# Root on purpose: it writes nginx's file, runs "nginx -t" and reloads nginx.
++[Unit]
++Description=Zepleron consent gate: country database
++After=network-online.target nginx.service
++Wants=network-online.target
++
++[Service]
++Type=oneshot
++ExecStart=/usr/bin/python3 -I /var/www/zepleron/portal/server/izin_ulke.py guncelle
++TimeoutStartSec=5min
++MemoryMax=256M
++NoNewPrivileges=yes
++ProtectHome=yes
++PrivateTmp=yes
++ProtectKernelTunables=yes
++ProtectKernelModules=yes
++RestrictRealtime=yes
+diff --git a/portal/server/zepleron-izin-ulke.timer b/portal/server/zepleron-izin-ulke.timer
+new file mode 100644
+index 00000000..eb7fc48b
+--- /dev/null
++++ b/portal/server/zepleron-izin-ulke.timer
+@@ -0,0 +1,10 @@
++[Unit]
++Description=Daily check of the consent gate's country database
++
++[Timer]
++OnCalendar=*-*-* 04:40:00 Europe/Istanbul
++RandomizedDelaySec=20min
++Persistent=true
++
++[Install]
++WantedBy=timers.target
+diff --git a/portal/test_izin.py b/portal/test_izin.py
+new file mode 100644
+index 00000000..268ae74a
+--- /dev/null
++++ b/portal/test_izin.py
+@@ -0,0 +1,280 @@
++#!/usr/bin/env python3
++"""Site-wide consent test (site/assets/portal/izin.js, izin.css, oyun-kopru.js, build.py "tel"), headless Chromium.
++usage: python3 portal/test_izin.py [OUT_DIR]      BOLUM=karar,kapi,oyun,tcf,yerlesim-en,yerlesim-tr runs only those parts; exit 0 = all passed
++A copy of the site's pages with one game marked "tel": true (and a fake game, a fake Google CMP) exists only in this
++server's memory: nothing is written into site/."""
++import base64, copy, http.server, json, os, re, shutil, socket, socketserver, subprocess, sys, tempfile, threading, time, urllib.request
++from functools import partial
++sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
++import build
++SEC = [x for x in os.environ.get("BOLUM", "").split(",") if x]
++OUT = sys.argv[1] if len(sys.argv) > 1 else tempfile.mkdtemp(prefix="izin-"); os.makedirs(OUT, exist_ok=True)
++SITE = str(build.SITE); ID = "quiver"
++sonuc = []
++def ok(ad, kosul, ek=""):
++    sonuc.append((ad, bool(kosul))); print(("ok   " if kosul else "FAIL ") + ad + (f"  [{ek}]" if ek != "" and not kosul else ""), flush=True)
++
++# ---- build.py ----
++g = next(x for x in build.GAMES if x["id"] == ID); eski = copy.deepcopy(g)
++def pages():
++    out = {}
++    for lang in ("tr", "en"):
++        T = build.use_lang(lang); pre = "" if lang == "tr" else "/en"
++        out[pre + "/"] = build.home(T); out[build.T[lang]["game"].format(ID)] = build.game_page(T, g)
++        for pair, name in zip(build.LEGAL_PAGES, build.LEGAL_NAMES): out[pair[lang == "en"]] = build.legal_page(T, name)
++        out[build.PROFIL_PATH[lang]] = build.profile_page(T); out[("/studio/", "/en/studio/")[lang == "en"]] = build.studio_page(T)
++    build.use_lang("tr"); out["/404.html"] = build.not_found(); out["/hesap-sil/"] = build.delete_page()
++    return out
++def kural(**k):
++    g.update(k)
++    try: build.check(); return True
++    except AssertionError: return False
++    finally: g.clear(); g.update(copy.deepcopy(eski))
++ok("build: hiçbir oyunda tel yok → bugünkü site izin.js yüklemiyor", not build.tel_var() and not [p for p in build.SITE.rglob("*.html") if "/play/" not in str(p) and "portal/izin." in p.read_text(encoding="utf-8")])
++ayni = {k: x for k, x in pages().items()}
++ok("build: tel yokken üretilen sayfa = depodaki sayfa", all(x == (build.SITE / (k.lstrip("/") + ("" if k.endswith(".html") else "index.html"))).read_text(encoding="utf-8") for k, x in ayni.items()))
++KE = {"confirm_exit": True, "game_exit": True}
++ok("build: tel + game_exit kabul; game_exit'siz, 'yes', 1 ret", kural(shell=KE, tel=True) and not kural(tel=True) and not kural(shell=KE, tel="yes") and not kural(shell=KE, tel=1))
++g.update(shell=KE, tel=True, status="soon"); ok("build: yayında olmayan tel oyunu sayılmaz", not build.tel_var())
++g.update(status="web", play="/_test/play/"); ZP = pages()
++ok("build: tel varken her sayfada, portal.js ve oyun-kopru.js'ten önce", all(x.count("/izin.js") == 1 and x.index("/izin.js") < x.index("/portal.js") for x in ZP.values()) and all(x.index("/izin.js") < x.index("/oyun-kopru.js") for x in ZP.values() if "oyun-kopru.js" in x))
++ok("build: çerez sayfasında zp.izin satırı (TR+EN), başka sayfada yok", {k for k, x in ZP.items() if "<code>zp.izin</code>" in x} == {"/cerez/", "/en/cookies/"})
++ok("build: izin.css her sayfada bir kez ve <head> içinde", all(x.count("/izin.css") == 1 and x.index("/izin.css") < x.index("</head>") for x in ZP.values()))
++ok("build: DB-IP atfı izin.js olan her sayfada", all("https://db-ip.com" in x for x in ZP.values()))
++ok("build: sağlayıcı zp (AdSense etiketi kapalı)", 'data-saglayici="zp"' in ZP["/en/"])
++build.ADSENSE_SCRIPT = True; GO = pages(); build.ADSENSE_SCRIPT = False
++ok("build: sağlayıcı google (etiket açık)", 'data-saglayici="google"' in GO["/en/"] and 'data-ad-script="off"' not in GO["/en/"])
++ok("izin.js __tcfapi / googlefc tanımlamaz", not re.search(r"(__tcfapi|googlefc)\s*=[^=]", (build.SITE / "assets/portal/izin.js").read_text(encoding="utf-8")))
++
++FAKE = """<!doctype html><meta charset=utf-8><title>sahte oyun</title><style>body{margin:0;height:100vh;background:#246;color:#fff}</style>oyun<script>
++window.got=[]; addEventListener('message',(e)=>{if(e.source===parent&&e.data&&e.data.src==='zp-portal')got.push(e.data)});
++window.ready=()=>parent.postMessage({src:'zp-game',v:1,type:'ready',game:'sahte',caps:['close','fullscreen','pause']},location.origin);
++if(!location.search.includes('ready=0'))ready();</script>"""
++JS = open(os.path.join(SITE, "assets/portal/izin.js"), encoding="utf-8").read()
++TRJS = JS.replace("const turkey = () => {", "const turkey = () => { return false;")      # K13 closed one day: the Turkish text gets seen
++assert TRJS != JS
++CSP = re.search(r'Content-Security-Policy "([^"]+)"', open(os.path.join(SITE, "deploy/nginx/portal-page.conf")).read()).group(1)
++mod = {"google": False, "tr": False, "kapi": "ask"}; KAPI = []      # KAPI: every /api/izin request
++KAPILAR = {"ask": (200, '{"tel":"ask"}'), "off": (200, '{"tel":"off"}'), "500": (500, '{"tel":"ask"}'), "404": (404, "<!doctype html>"), "json değil": (200, "<html>"), "boş": (200, ""), "başka değer": (200, '{"tel":"granted"}'), "null": (200, "null")}
++class Q(http.server.SimpleHTTPRequestHandler):
++    def log_message(self, *a): pass
++    def do_POST(self): self.rfile.read(int(self.headers.get("Content-Length") or 0)); self.send_response(204); self.end_headers()
++    def do_GET(self):
++        if self.path == "/api/izin":
++            KAPI.append({k.lower() for k in self.headers.keys()}); k = mod["kapi"]
++            if k == "geç": time.sleep(4); k = "ask"
++            if k == "yarım":                                  # headers at once, the body never ends in time
++                self.send_response(200); self.send_header("Content-Length", "13"); self.end_headers(); self.wfile.write(b'{"tel"'); self.wfile.flush(); time.sleep(4)
++                try: self.wfile.write(b':"ask"}')
++                except OSError: pass
++                return
++            if k == "yönlendirme": self.send_response(302); self.send_header("Location", "/_ask"); self.end_headers(); return
++            if k == "gecikmeli ask": time.sleep(1.2); k = "ask"
++            st, b = KAPILAR[k]; self.send_response(st); self.send_header("Content-Length", str(len(b.encode()))); self.end_headers()
++            try: self.wfile.write(b.encode())
++            except OSError: pass
++            return
++        if self.path == "/_ask": self.send_response(200); self.end_headers(); self.wfile.write(b'{"tel":"ask"}'); return
++        p = self.path.split("?")[0]; html = (GO if mod["google"] else ZP).get(p) or {"/_test/play/": FAKE}.get(p); tip = "text/html; charset=utf-8"
++        if p == "/assets/portal/izin.js" and mod["tr"]: html, tip = TRJS, "text/javascript"
++        if html is None: return super().do_GET()
++        b = html.encode(); self.send_response(200); self.send_header("Content-Type", tip); self.send_header("Cache-Control", "no-store")
++        if p != "/_test/play/" and not mod["google"]: self.send_header("Content-Security-Policy", CSP)
++        self.send_header("Content-Length", str(len(b))); self.end_headers(); self.wfile.write(b)
++socketserver.ThreadingTCPServer.daemon_threads = True
++srv = socketserver.ThreadingTCPServer(("127.0.0.1", 0), partial(Q, directory=SITE)); ROOT = f"http://127.0.0.1:{srv.server_address[1]}"
++threading.Thread(target=srv.serve_forever, daemon=True).start()
++with socket.socket() as so: so.bind(("127.0.0.1", 0)); CDP = so.getsockname()[1]
++prof = tempfile.mkdtemp(prefix="izin-p-")
++pr = subprocess.Popen(["chromium-browser", "--headless=new", f"--remote-debugging-port={CDP}", "--remote-allow-origins=*", "--no-first-run",
++                       "--host-resolver-rules=MAP * ~NOTFOUND , EXCLUDE 127.0.0.1", "--user-data-dir=" + prof, "about:blank"],
++                      stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, start_new_session=True)
++exc = []
++# fake Google CMP: window.tcf(data) plays an event; the consent message is a .fc-consent-root box
++TCF = """window.__cagri=[];window.__geri=0;window.googlefc={showRevocationMessage(){window.__geri++}};
++window.__tcfKur=()=>{window.__tcfapi=(c,v,f)=>{window.__cagri.push([c,v]);window.__f=window.__f||[];window.__f.push(f)}};
++window.tcf=(d,ok=true)=>window.__f.forEach(f=>f(d,ok));"""
++GPC = "Object.defineProperty(Navigator.prototype,'globalPrivacyControl',{get:()=>true,configurable:true});"
++# Shifts from the moment the strip is drawn. Earlier ones are not its doing: on desktop the page scroll bar sometimes comes a
++# moment after the first paint and moves the page sideways (today's page without izin.js: 5 of 87 loads, 23 Dec 2026).
++CLS = """window.__cls=0;window.__kim=[];window.__gor=0;
++new MutationObserver(()=>{if(!window.__gor&&document.querySelector('.izin'))window.__gor=performance.now()}).observe(document,{childList:true,subtree:true});
++new PerformanceObserver(l=>l.getEntries().forEach(e=>{if(e.hadRecentInput||!window.__gor||e.startTime<window.__gor)return;window.__cls+=e.value;
++for(const x of e.sources)window.__kim.push([e.value.toFixed(4),x.node&&(x.node.className||x.node.nodeName)].join(' '))})).observe({type:'layout-shift',buffered:true});"""
++try:
++    for _ in range(150):
++        try: pg = next(t for t in json.load(urllib.request.urlopen(f"http://127.0.0.1:{CDP}/json", timeout=1)) if t.get("type") == "page"); break
++        except Exception: time.sleep(0.2)
++    import websocket
++    ws = websocket.create_connection(pg["webSocketDebuggerUrl"], timeout=90, suppress_origin=True); mid = [0]; ek = [None]
++    def call(m, **a):
++        mid[0] += 1; ws.send(json.dumps({"id": mid[0], "method": m, "params": a}))
++        while True:
++            x = json.loads(ws.recv())
++            if x.get("id") == mid[0]: return x.get("result", {})
++            if x.get("method") == "Runtime.exceptionThrown": exc.append(x["params"]["exceptionDetails"].get("exception", {}).get("description", "")[:200])
++            if x.get("method") == "Log.entryAdded" and "Content Security" in x["params"]["entry"].get("text", ""): exc.append(x["params"]["entry"]["text"][:200])
++    ev = lambda e: call("Runtime.evaluate", expression=e, returnByValue=True).get("result", {}).get("value")
++    def until(e, sn=8):
++        t = time.time() + sn
++        while time.time() < t:
++            if ev(e): return True
++            time.sleep(0.05)
++        return False
++    shot = lambda n: open(os.path.join(OUT, n + ".png"), "wb").write(base64.b64decode(call("Page.captureScreenshot", format="png")["data"]))
++    BOX = "document.querySelector('.izin--serit')"
++    VIS = f"!!({BOX} && {BOX}.offsetHeight)"
++    ELLE = "!!document.querySelector('.izin--elle')"
++    TEL = "window.zpIzin && zpIzin.durum().tel"
++    BTN = "!document.getElementById('cmp-settings').hidden"
++    W = "document.querySelector('#frame iframe').contentWindow"
++    got = lambda: json.loads(ev(f"JSON.stringify({W}.got)") or "[]")
++    KAYIT = "JSON.parse(localStorage.getItem('zp.izin'))"
++    def ayar(w=1366, h=768, lang="en-US", tz="Europe/Berlin", js=""):
++        c = w < 1000
++        call("Emulation.setDeviceMetricsOverride", width=w, height=h, deviceScaleFactor=1, mobile=c)
++        call("Emulation.setTouchEmulationEnabled", enabled=c, maxTouchPoints=5)
++        call("Emulation.setEmulatedMedia", features=[{"name": "pointer", "value": "coarse" if c else "fine"}, {"name": "hover", "value": "none" if c else "hover"}])
++        call("Emulation.setTimezoneOverride", timezoneId=tz)
++        call("Emulation.setUserAgentOverride", userAgent="Mozilla/5.0 Chrome/140 test", acceptLanguage=lang)
++        if ek[0]: call("Page.removeScriptToEvaluateOnNewDocument", identifier=ek[0])
++        ek[0] = call("Page.addScriptToEvaluateOnNewDocument", source="if(top===self){" + CLS + js + "}")["identifier"]
++    def git(p, temiz=True, bekle="window.zpIzin"):
++        if temiz: call("Storage.clearDataForOrigin", origin=ROOT, storageTypes="all")
++        call("Page.navigate", url="about:blank"); call("Page.navigate", url=ROOT + p)
++        until(f"document.readyState==='complete' && !!({bekle})", 40); time.sleep(0.25)
++    def bas(sel):
++        x, y = ev(f"(()=>{{const e={sel}; const r=e.getBoundingClientRect(); return [r.x+r.width/2, r.y+r.height/2]}})()")
++        for t in ("mousePressed", "mouseReleased"): call("Input.dispatchMouseEvent", type=t, x=x, y=y, button="left", clickCount=1)
++    dugme = lambda i: f"document.querySelectorAll('.izin__s')[{i}]"      # 0 = No, 1 = Accept
++    def alt(): ev("document.getElementById('cmp-settings').scrollIntoView({block:'center'})"); time.sleep(0.2); bas("document.getElementById('cmp-settings')"); time.sleep(0.1)
++    call("Page.enable"); call("Runtime.enable"); call("Log.enable"); call("Network.enable"); call("Network.setCacheDisabled", cacheDisabled=False)
++    OYUN = "/en/game/quiver/"
++    var = lambda b: not SEC or b in SEC
++
++    if var("karar"):
++        ayar(); git("/en/")
++        ok("ilk ziyaret: şerit var, pending, hiçbir şey saklanmadı", until(VIS) and ev(TEL) == "pending" and ev("localStorage.getItem('zp.izin')") is None)
++        ok("ilk ziyaret: odak çalınmadı, perde yok, sayfa kayıyor", ev("document.activeElement===document.body") and ev("(scrollTo(0,300), scrollY)") == 300 and ev("getComputedStyle(document.body).overflow") != "hidden")
++        ok("iki yanıt eş görünüyor", ev("(()=>{const f=b=>{const c=getComputedStyle(b),r=b.getBoundingClientRect();return [c.backgroundColor,c.color,c.borderColor,c.fontWeight,c.fontSize,r.width,r.height].join()};const [a,b]=document.querySelectorAll('.izin__s');return f(a)===f(b)})()"))
++        ok("metin = Uyum D11 (EN)", ev("document.querySelector('.izin').textContent") == "May we record how you play, including your moves, to improve our games? DetailsNoAccept", ev("document.querySelector('.izin').textContent"))
++        git("/en/studio/", temiz=False); ok("yanıtsız: sonraki sayfada yine sorulur, kayıt yok", until(VIS) and ev(TEL) == "pending")
++        bas(dugme(1)); ok("kabul: granted, şerit gider, {v, tel, at} saklanır", ev(TEL) == "granted" and not ev(ELLE) and not ev(BOX + "!==null") and ev(f"Object.keys({KAYIT}).sort().join()") == "at,tel,v" and ev(KAYIT + ".v") == 1)
++        git("/en/", temiz=False); ok("kabul hatırlanır", until(TEL + "==='granted'") and not ev(VIS))
++        alt(); ok("alt bilgi düğmesi: seçim yeniden açılır, akışta, odak onda", ev(ELLE) and ev("getComputedStyle(document.querySelector('.izin--elle')).position") == "static" and ev("document.activeElement.classList.contains('izin--elle')") and "Accept" in ev("document.querySelector('.izin__t').textContent") and ev(dugme(1) + ".getAttribute('aria-pressed')") == "true"); shot("alt-bilgi-1366x768")
++        call("Input.dispatchMouseEvent", type="mouseMoved", x=5, y=300); time.sleep(0.1); ok("geçerli seçim işaretliyken de iki yanıt aynı renkte", ev("(()=>{const f=b=>{const c=getComputedStyle(b);return [c.backgroundColor,c.color,c.borderColor].join()};const [a,b]=document.querySelectorAll('.izin__s');return f(a)===f(b)})()"))
++        bas(dugme(0)); ok("geri alma: denied, odak düğmeye döner", ev(TEL) == "denied" and ev(KAYIT + ".tel") == "denied" and ev("document.activeElement.id") == "cmp-settings")
++        git("/en/", temiz=False); ok("hayır hatırlanır, yeniden sorulmaz", until(TEL + "==='denied'") and not ev(VIS))
++        alt(); alt(); ok("düğmeye ikinci basış kapatır, yanıt değişmez", not ev(ELLE) and ev(TEL) == "denied")
++        for ad, js, bek in (("13 ay önceki kabul → yeniden sorulur", "{v:1,tel:'granted',at:Date.now()-395*864e5}", "pending"), ("11 ay önceki kabul geçerli", "{v:1,tel:'granted',at:Date.now()-330*864e5}", "granted"),
++                            ("ileri tarihli kayıt sayılmaz", "{v:1,tel:'granted',at:Date.now()+9*864e5}", "pending"), ("tarihsiz kayıt sayılmaz", "{v:1,tel:'granted'}", "pending"), ("tel:true sayılmaz", "{v:1,tel:true,at:Date.now()}", "pending")):
++            ev(f"localStorage.setItem('zp.izin', JSON.stringify({js}))"); git("/en/", temiz=False); ok(ad, ev(TEL) == bek and until(VIS if bek == "pending" else "true"), ev(TEL))
++        ev("localStorage.setItem('zp.izin','{bozuk')"); git("/en/", temiz=False); ok("bozuk kayıt → pending", ev(TEL) == "pending")
++        for ad, p, a in (("saat dilimi Europe/Istanbul", "/en/", {"tz": "Europe/Istanbul"}), ("saat dilimi Asia/Istanbul", "/en/", {"tz": "Asia/Istanbul"}), ("tarayıcı dilleri en,tr", "/en/", {"lang": "en-US,tr-TR"}), ("sayfa dili TR", "/", {})):
++            ayar(**a); git(p); time.sleep(0.3); ok(f"Türkiye işareti, {ad}: off, soru yok, düğme yok", ev(TEL) == "off" and not ev(VIS) and not ev(BTN), [ev(TEL), ev("navigator.languages.join()")])
++            ev("localStorage.setItem('zp.izin', JSON.stringify({v:1,tel:'granted',at:Date.now()}))"); git(p, temiz=False); ok(f"Türkiye işareti, {ad}: eski kabul de işlemez", ev(TEL) == "off")
++        ayar(js=GPC); git("/en/"); time.sleep(0.3); ok("GPC: denied, soru yok", ev(TEL) == "denied" and not ev(VIS) and not ev(BTN))
++        ev("localStorage.setItem('zp.izin', JSON.stringify({v:1,tel:'granted',at:Date.now()}))"); git("/en/", temiz=False); ok("GPC: eski kabulü geçer", ev(TEL) == "denied")
++        ayar(js="Object.defineProperty(window,'localStorage',{get(){throw new Error('kapali')}});"); git("/en/"); time.sleep(0.3); ok("depolama kapalı: soru yok, kayıt yok, hata yok", ev(TEL) == "pending" and not ev(VIS))
++        ayar(); git("/en/"); until(VIS); ev("document.querySelector('input[type=search], #q, input').focus()"); ok("yazarken şerit gizli", not ev(VIS), ev("document.activeElement.tagName"))
++
++    if var("kapi"):
++        ayar(); GR = "localStorage.setItem('zp.izin', JSON.stringify({v:1,tel:'granted',at:Date.now()}))"
++        for k in ("off", "500", "404", "json değil", "boş", "başka değer", "null", "yönlendirme"):
++            mod["kapi"] = k; ayar(); git("/en/"); a = until(TEL + "==='off'", 3); time.sleep(0.2)
++            ok(f"kapı {k}: off, şerit hiç çizilmedi, düğme yok", a and ev("window.__gor") == 0 and not ev(BTN), [ev(TEL), ev("window.__gor")])
++            ev(GR); git("/en/", temiz=False); ok(f"kapı {k}: eski kabul sayılmaz ama saklı kalır", until(TEL + "==='off'", 3) and ev(KAYIT + ".tel") == "granted")
++        for k in ("geç", "yarım"):
++            mod["kapi"] = k; git("/en/"); a = ev(TEL); b = until(TEL + "==='off'", 4); sure = ev("performance.now()"); time.sleep(1.5)
++            ok(f"kapı {k} (4 sn): 3 sn'de off, sonra gelen ask sayılmaz", a == "pending" and b and sure < 4200 and ev(TEL) == "off" and ev("window.__gor") == 0, [a, b, sure, ev(TEL)])
++        call("Network.setBlockedURLs", urls=["*/api/izin"]); mod["kapi"] = "ask"; git("/en/"); ok("istek hata verdi: off", until(TEL + "==='off'", 3)); call("Network.setBlockedURLs", urls=[])
++        mod["kapi"] = "gecikmeli ask"; git("/en/"); a = [ev(TEL), ev("window.__gor")]; ok("ask gelene kadar pending, şerit yok; ask gelince şerit", a == ["pending", 0] and until(VIS), a)
++        ev(GR); git(OYUN, temiz=False); ok("eski kabul, ask gelmeden granted sayılmaz", ev(TEL) == "pending" or ev("performance.now()") > 1200)
++        ev("document.querySelector('[data-play]').click()"); until(f"!!document.querySelector('#frame iframe') && !!{W}.got && {W}.got.length>0", 20); until(f"{W}.got.some(m=>(m.consent||{{}}).tel==='granted')", 5)
++        z = [m["consent"]["tel"] for m in got() if "consent" in m]; ok("oyuna: ask gelince granted", z in (["pending", "granted"], ["granted"]), z)
++        mod["kapi"] = "off"; git(OYUN, temiz=False); until(TEL + "==='off'", 3); ev("document.querySelector('[data-play]').click()"); until(f"!!document.querySelector('#frame iframe') && !!{W}.got && {W}.got.length>0", 20)
++        ok("kabul etmiş ziyaretçi off ülkeden: init.consent off", got()[0]["consent"] == {"tel": "off"} and ev(KAYIT + ".tel") == "granted", got())
++        ok("sonuç hiçbir depoya yazılmaz, ülke kodu yok", ev("Object.keys(localStorage).concat(Object.keys(sessionStorage)).filter(k=>/izin/.test(k)).join()") == "zp.izin" and ev(f"Object.keys({KAYIT}).sort().join()") == "at,tel,v")
++        mod["kapi"] = "ask"; git("/en/", temiz=False); ok("sonra ask: eski kabul yeniden sayılır, soru yok", until(TEL + "==='granted'") and not ev(VIS))
++        KAPI.clear(); git("/en/"); time.sleep(0.4); ok("sayfa başına tek istek, çerez başlığı yok", len(KAPI) == 1 and "cookie" not in KAPI[0], KAPI)
++        for ad, p, a in (("saat dilimi", "/en/", {"tz": "Europe/Istanbul"}), ("tarayıcı dili", "/en/", {"lang": "en-US,tr-TR"}), ("sayfa dili", "/", {}), ("GPC", "/en/", {"js": GPC})):
++            ayar(**a); KAPI.clear(); git(p); time.sleep(0.4); ok(f"{ad}: istek bile yapılmaz", KAPI == [] and ev(TEL) == ("denied" if ad == "GPC" else "off"))
++        mod["google"] = True; mod["kapi"] = "off"; ayar(js=TCF + "__tcfKur();"); git("/en/", bekle="window.zpIzin && window.__f"); until(TEL + "==='off'", 3); ev("tcf({gdprApplies:true,eventStatus:'useractioncomplete',publisher:{consents:{10:true}}})")
++        ok("Google yolunda da kapı önce: off", ev(TEL) == "off"); mod["google"] = False; mod["kapi"] = "ask"
++
++    if var("oyun"):
++        ayar(); git(OYUN); ok("oyun sayfası: şerit var", until(VIS))
++        def ac(): ev("document.querySelector('[data-play]').click()"); until(f"!!document.querySelector('#frame iframe') && !!{W}.got && {W}.got.length>0", 20)
++        ac(); i = got()[0]; ok("init.consent = {tel:'pending'}", i["type"] == "init" and i.get("consent") == {"tel": "pending"}, i); ok("oyun açıkken şerit görünmez", not ev(VIS))
++        # the answer comes from another tab: a second same-origin document changes the storage
++        ev("(()=>{const f=document.createElement('iframe');f.id='sekme';f.src='/robots.txt';document.body.append(f)})()"); until("(()=>{const d=document.getElementById('sekme').contentDocument;return d&&d.readyState==='complete'&&d.URL.endsWith('robots.txt')})()")
++        yaz = lambda t: ev(f"document.getElementById('sekme').contentWindow.localStorage.setItem('zp.izin', JSON.stringify({{v:1,tel:'{t}',at:Date.now()}}))")
++        cs = lambda: [m["consent"]["tel"] for m in got() if m["type"] == "consent"]
++        yaz("granted"); time.sleep(0.4); ok("oyun açıkken kabul (başka sekme) → consent granted", cs() == ["granted"], got())
++        yaz("granted"); time.sleep(0.3); ok("aynı yanıt ikinci kez gönderilmez", cs() == ["granted"])
++        alt(); ok("oyun açıkken alt bilgiden açılır (akışta)", ev(ELLE)); bas(dugme(0)); time.sleep(0.3); ok("oyun açıkken geri alma → consent denied", cs() == ["granted", "denied"], got())
++        m = [m for m in got() if m["type"] == "consent"][0]; ok("consent zarfı", m == {"src": "zp-portal", "v": 1, "type": "consent", "consent": {"tel": "granted"}}, m)
++        ev(f"{W}.ready()"); time.sleep(0.3); ok("yeniden ready → init.consent güncel", [x for x in got() if x["type"] == "init"][-1]["consent"] == {"tel": "denied"})
++        ev("document.getElementById('sekme').contentWindow.localStorage.clear()"); time.sleep(0.3); ok("veriler silinirse → consent pending", cs()[-1] == "pending")
++        ayar(js=GPC); git(OYUN); ac(); ok("GPC: init.consent denied", got()[0].get("consent") == {"tel": "denied"})
++        ayar(tz="Europe/Istanbul"); git(OYUN); ac(); ok("Türkiye: init.consent off", got()[0].get("consent") == {"tel": "off"})
++        ayar(); git(OYUN); until("document.querySelector('[data-play]')"); ev("document.querySelector('[data-play]').dataset.play='/_test/play/?ready=0'"); ev("document.querySelector('[data-play]').click()"); until(f"!!document.querySelector('#frame iframe') && !!{W}.got", 20)
++        ev("localStorage.setItem('zp.izin','x')"); ev("dispatchEvent(new StorageEvent('storage',{key:'zp.izin'}))"); time.sleep(0.2); ok("ready'den önce consent gönderilmez", got() == [])
++
++    if var("tcf"):
++        mod["google"] = True
++        KUR = TCF + "__tcfKur();"; eu = lambda st, p="{}": f"tcf({{gdprApplies:true,eventStatus:'{st}',cmpStatus:'loaded',publisher:{{consents:{p}}}}})"
++        KOK = "(()=>{const d=document.createElement('div');d.className='fc-consent-root';d.textContent='Google';document.body.append(d)})()"
++        ayar(js=KUR); git("/en/", bekle="window.zpIzin && window.__f"); time.sleep(0.4)
++        ok("Google yolu: addEventListener, sürüm 2", ev("window.__cagri[0].join()") == "addEventListener,2")
++        ok("bölge belirsiz: şerit yok, pending", not ev(VIS) and ev(TEL) == "pending")
++        ev(eu("cmpuishown")); ev(KOK); time.sleep(0.2); ok("AB, soru ekranda: yalnız Google, pending", not ev(VIS) and ev("document.querySelector('.izin')===null") and ev(TEL) == "pending")
++        ev(eu("useractioncomplete", "{10:true}")); ok("AB evet: granted", ev(TEL) == "granted" and not ev(VIS))
++        ok("AB: kendi kaydımız yazılmaz", ev("localStorage.getItem('zp.izin')") is None)
++        ev(eu("cmpuishown", "{10:true}")); ok("AB: mesaj yeniden açılınca kayıt durur", ev(TEL) == "pending")
++        ev(eu("useractioncomplete", "{1:true}")); ok("AB hayır: denied, ikinci arayüz yok", ev(TEL) == "denied" and not ev(VIS) and ev("document.querySelector('.izin')===null"))
++        ev("tcf({gdprApplies:true,eventStatus:'tcloaded'})"); ok("AB, publisher alanı yok: denied", ev(TEL) == "denied")
++        until(BTN, 25); alt(); ok("AB: alt bilgi düğmesi Google'ın mesajını açar, bizimkini değil", ev("(window.googlefc.callbackQueue||[]).some(x=>x.CONSENT_DATA_READY)") and not ev(ELLE))
++        ev("tcf(null,false)"); ok("CMP hatası: pending, şerit yok", ev(TEL) == "pending" and not ev(VIS))
++        ev("localStorage.setItem('zp.izin', JSON.stringify({v:1,tel:'granted',at:Date.now()}))"); git("/en/", temiz=False, bekle="window.zpIzin && window.__f"); ok("eski kabul, bölge belirsiz: kayıt yok", ev(TEL) == "pending")
++        ev(eu("cmpuishown")); ok("eski kabul AB'de sayılmaz", ev(TEL) == "pending")
++        ev("tcf({gdprApplies:false,eventStatus:'tcloaded'})"); ok("eski kabul, AB dışı: granted", ev(TEL) == "granted")
++        git("/en/", bekle="window.zpIzin && window.__f"); ev("tcf({gdprApplies:false,eventStatus:'tcloaded'})"); ok("AB dışı: bizim şerit", until(VIS) and ev(TEL) == "pending" and "ad" not in re.findall(r"\w+", ev("document.querySelector('.izin').textContent").lower()))
++        ev(KOK); ok("Google arayüzü ekrandayken bizimki gizli", not ev(VIS)); ev("document.querySelector('.fc-consent-root').remove()")
++        ev(eu("cmpuishown")); ok("bölge AB'ye dönerse bizimki kalkar", ev("document.querySelector('.izin')===null"))
++        ayar(js=TCF); git("/en/"); time.sleep(1); ok("CMP henüz yok: şerit yok", not ev(VIS) and ev(TEL) == "pending"); ev("__tcfKur()"); g2 = until("window.__f", 3); ev("tcf({gdprApplies:false,eventStatus:'tcloaded'})"); ok("CMP geç gelir: sonra karar verilir", g2 and until(VIS))
++        ayar(js=KUR, tz="Europe/Istanbul"); git("/en/", bekle="window.zpIzin && window.__f"); ev(eu("useractioncomplete", "{10:true}")); ok("Türkiye işareti TCF evet'i de geçer: off", ev(TEL) == "off")
++        ayar(js=KUR + GPC); git("/en/", bekle="window.zpIzin && window.__f"); ev(eu("useractioncomplete", "{10:true}")); ok("GPC TCF evet'i de geçer: denied", ev(TEL) == "denied")
++        mod["google"] = False
++
++    if var("yerlesim-en") or var("yerlesim-tr"):
++        KESIS = """(()=>{const b=%s; if(!b||!b.offsetHeight) return ['şerit yok']; const r=b.getBoundingClientRect(), out=[];
++          if(r.left<0||r.right>innerWidth||r.top<0||r.bottom>innerHeight+0.5) out.push('taşma '+JSON.stringify(r));
++          for(const s of ['#stage','.stage__play','.hero__play','.dock.is-on','.tabs',...(innerHeight<500?[]:['.gp__main .bar']),'.top']) for(const e of document.querySelectorAll(s)){const c=getComputedStyle(e),q=e.getBoundingClientRect();
++            if(c.display==='none'||c.visibility==='hidden'||!q.width) continue; if(q.left<r.right-0.5&&q.right>r.left+0.5&&q.top<r.bottom-0.5&&q.bottom>r.top+0.5) out.push(s+' '+[q.top,q.bottom].map(Math.round)+' / '+[r.top,r.bottom].map(Math.round));}
++          for(const e of b.querySelectorAll('button,a')){const q=e.getBoundingClientRect(); if(q.height<48||q.width<48) out.push('hedef '+e.textContent+' '+Math.round(q.width)+'x'+Math.round(q.height));}
++          for(const e of b.querySelectorAll('*')) if(parseFloat(getComputedStyle(e).fontSize)<12) out.push('yazı'); if(b.scrollWidth>b.clientWidth) out.push('içerik taşması');
++          return out})()""" % BOX
++        for dil in ("en", "tr"):
++            if not var("yerlesim-" + dil): continue
++            mod["tr"] = dil == "tr"; call("Network.setCacheDisabled", cacheDisabled=True)
++            for w, h in ((360, 800), (412, 915), (915, 412), (1366, 768), (1920, 1080)):
++                n = f"{dil} {w}x{h}"; ayar(w, h)
++                for ad, p in (("ana", "/en/" if dil == "en" else "/"), ("oyun", OYUN if dil == "en" else "/oyun/quiver/")):
++                    git(p); until(VIS); k = ev(KESIS); ok(f"{n} {ad}: oynat, oyun kutusu, alt şerit, sekmeler açıkta; hedef ≥48, yazı ≥12", k == [], k); shot(f"{dil}-{w}x{h}-{ad}")
++                    ev(BOX + ".style.setProperty('display','none','important')"); a = ev("[innerWidth, document.documentElement.scrollWidth]"); ev(BOX + ".style.removeProperty('display')"); b = ev("[innerWidth, document.documentElement.scrollWidth]")
++                    ok(f"{n} {ad}: şerit sayfayı genişletmiyor", a == b, [a, b])
++                    if a[1] > w: print(f"NOT  {n} {ad}: sayfa şeritsiz de {a[1]} px geniş (şeritten bağımsız)", flush=True)
++                    ok(f"{n} {ad}: şerit çizilince kayma yok (CLS ≤0,01)", (ev("window.__cls") or 0) <= 0.01, [ev("window.__cls"), ev("window.__kim")])
++                    if dil == "en":
++                        ev("scrollTo(0,1e6)"); time.sleep(0.5); ev("scrollTo(0,1e6)"); time.sleep(0.6); k = ev(KESIS)
++                        son = ev(f"(()=>{{const b={BOX}.getBoundingClientRect(), s=[...document.querySelectorAll('.foot > *')].filter(e=>e.offsetHeight).pop().getBoundingClientRect(); return [Math.round(s.bottom), Math.round(b.top), s.bottom<=b.top+0.5]}})()")
++                        ok(f"{n} {ad}: sayfa sonu şeridin altında kalmıyor, alt şerit açıkta", k == [] and son[2], [k, son]); shot(f"{dil}-{w}x{h}-{ad}-son")
++        mod["tr"] = False; ayar(412, 915); git("/en/"); alt(); shot("alt-bilgi-412x915")
++        k = ev("(()=>{const r=document.querySelector('.izin--elle').getBoundingClientRect();return r.left>=0&&r.right<=innerWidth&&document.documentElement.scrollWidth<=innerWidth})()"); ok("412x915: alt bilgideki seçim taşmıyor", k)
++    ok("istisna / CSP ihlali yok", not exc, exc[:3])
++finally:
++    os.killpg(pr.pid, 15); srv.shutdown(); time.sleep(1); shutil.rmtree(prof, ignore_errors=True)
++k = [a for a, b in sonuc if not b]
++print(f"İZİN TESTİ: {'GEÇTİ' if not k else 'KALDI'} ({len(sonuc) - len(k)}/{len(sonuc)})  görüntüler: {OUT}")
++sys.exit(1 if k else 0)
+diff --git a/site/assets/portal/izin.css b/site/assets/portal/izin.css
+new file mode 100644
+index 00000000..7cdbee1b
+--- /dev/null
++++ b/site/assets/portal/izin.css
+@@ -0,0 +1,39 @@
++/* Site-wide consent strip (izin.js; only on pages built while a published game has "tel": true).
++   .izin--serit: first visit. Over the page's bottom edge, no backdrop, the page scrolls. Above the phone tab bar (kesif.css
++   .tabs) and the bottom strip (.dock), under both in z-index. Gone while a game is open, a panel is open, the player types or Google's
++   message is on the page. .izin--elle: opened from the footer button, an ordinary block of the footer (covers nothing).
++   Both answers have the same size and colour (Uyum D11), also when one of them is the current choice (the text says which). */
++.izin { box-sizing: border-box; display: flex; align-items: center; gap: 10px 16px; padding: 8px 8px 8px 16px; border-radius: 16px;
++  background: var(--card-2); color: var(--ink); box-shadow: 0 0 0 1px var(--line), var(--shadow-hi); text-align: left; }
++.izin__t { flex: 1; min-width: 0; margin: 0; font-size: 14px; line-height: 1.35; overflow-wrap: anywhere; }
++.izin__a { display: inline-block; margin: -15px -8px; padding: 15px 8px; color: var(--ink); font-weight: 700; text-decoration: underline; }
++.izin__b { flex: none; display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
++.izin__s { min-width: 104px; min-height: 48px; padding: 0 16px; border: 2px solid var(--brand); border-radius: 999px; background: transparent;
++  color: var(--ink); font: inherit; font-size: 15px; font-weight: 800; cursor: pointer; }
++.izin__s:hover { background: rgba(34, 216, 236, .16); }
++.izin__s:focus-visible, .izin__a:focus-visible { outline: 3px solid var(--ink); outline-offset: 2px; }
++.izin-atif { display: inline-grid; place-items: center; min-height: 48px; font-size: 13px; }   /* footer link the database licence asks for */
++.izin--elle { flex-basis: 100%; width: 100%; max-width: 760px; margin: 0 auto; }
++.izin--elle:focus { outline: none; }
++.izin--serit { position: fixed; z-index: 28; bottom: max(8px, env(safe-area-inset-bottom)); max-width: 860px; margin: 0 auto;
++  left: max(12px, env(safe-area-inset-left)); right: max(12px, env(safe-area-inset-right)); }
++.is-full .izin--serit, body:has(#frame:not([hidden])) .izin--serit, body:has(dialog[open]) .izin--serit,
++body:has(input:focus, textarea:focus) .izin--serit, body:has(.fc-consent-root) .izin--serit { display: none; }
++body:has(.izin--serit) .pwa { display: none; }                      /* one strip at a time: "add as an app" waits */
++@media (max-width: 599px) {
++  .izin { flex-direction: column; align-items: stretch; padding: 12px; }
++  .izin__t { flex: none; }
++}
++@media (max-width: 599px) and (min-height: 500px) { .izin--serit { bottom: calc(72px + env(safe-area-inset-bottom)); } }
++@media (max-width: 899px) and (min-height: 500px) {                 /* .dock: 64 px high, 8 px apart */
++  body:has(.dock.is-on:not(.is-kb):not(.is-cmp)) .izin--serit { bottom: calc(72px + max(12px, env(safe-area-inset-bottom))); }
++}
++@media (max-width: 599px) and (min-height: 500px) {
++  body:has(.dock.is-on:not(.is-kb):not(.is-cmp)) .izin--serit { bottom: calc(144px + env(safe-area-inset-bottom)); }
++}
++/* game page with a side column: a card over that column, so the game box and its button bar stay free */
++@media (min-width: 1000px) {
++  body:has(#frame) .izin--serit { left: auto; width: 300px; flex-direction: column; align-items: stretch; padding: 12px; }
++  body:has(#frame) .izin--serit .izin__t { flex: none; }
++  body:has(#frame) .izin--serit .izin__s { min-width: 0; }
++}
+diff --git a/site/assets/portal/izin.js b/site/assets/portal/izin.js
+new file mode 100644
+index 00000000..fc556726
+--- /dev/null
++++ b/site/assets/portal/izin.js
+@@ -0,0 +1,144 @@
++// Site-wide consent: the ONE place that decides who may ask and what the answer is (docs/izin.md). build.py adds it to
++// every page while a published game has games.json "tel": true; otherwise no page loads it.
++//   tel (move recording): granted · denied · pending (not asked / not answered / region unknown) · off (Türkiye, K13 open)
++// Country gate (docs/izin-ulke/): none of the browser's own signs says Türkiye → GET /api/izin, {"tel": "ask"} or {"tel": "off"}
++// (never a country). Only "ask" lets anyone ask or record; no answer in 3 s, an error or anything else = off for this page.
++// Kept in memory only; an earlier "granted" stays stored but does not count on an off visit.
++// Provider: data-saglayici "zp" = our strip; "google" (AdSense tag on) = the region decides: TCF gdprApplies true → only
++// Google's message asks and its answer is read here, false → our strip, unknown → nobody asks and nothing is recorded.
++// Never both. This file never defines __tcfapi or googlefc.
++// Storage: localStorage zp.izin {v, tel: 'granted' | 'denied', at} (no id, never sent anywhere), asked again after 12 months.
++// window.zpIzin = {durum() → {tel}, dinle(f)}: oyun-kopru.js passes it to the game (init.consent, consent message).
++(() => {
++  'use strict';
++  const google = document.currentScript?.dataset.saglayici === 'google';
++  const KEY = 'zp.izin', V = 1, KEEP = 365 * 864e5;
++  const TCF_PURPOSE = 10;                  // "Develop and improve services" as the publisher's own purpose (to be verified with the real CMP)
++  const en = document.documentElement.lang === 'en';
++  // question, buttons and link: Uyum D11's exact words
++  const T = en ? {
++    label: 'Privacy choice', q: 'May we record how you play, including your moves, to improve our games?',
++    more: 'Details', href: '/en/privacy/', yes: 'Accept', no: 'No', now: { granted: 'Your current choice: Accept.', denied: 'Your current choice: No.', pending: 'You have not chosen yet; nothing is recorded.' },
++  } : {
++    label: 'Gizlilik seçimi', q: 'Oyunları geliştirmek için nasıl oynadığını (hamlelerin dahil) kaydedebilir miyiz?',
++    more: 'Ayrıntılar', href: '/gizlilik/', yes: 'Kabul', no: 'Hayır', now: { granted: 'Şu anki seçimin: Kabul.', denied: 'Şu anki seçimin: Hayır.', pending: 'Henüz seçmedin; hiçbir şey kaydedilmiyor.' },
++  };
++
++  // ---- the answer ----
++  let mem = null;                          // this page's own answer, should storing it fail
++  const canStore = (() => { try { localStorage.setItem(KEY + '.t', '1'); localStorage.removeItem(KEY + '.t'); return true; } catch { return false; } })();
++  const stored = () => {
++    let r = null;
++    try { r = JSON.parse(localStorage.getItem(KEY)); } catch { /* damaged: not answered */ }
++    const age = Date.now() - r?.at;
++    return (r?.tel === 'granted' || r?.tel === 'denied') && age > -864e5 && age < KEEP ? r.tel : mem;
++  };
++  // Türkiye until K13 closes (contract §2a): any one sign is enough. The game's own language is the game's part of the rule.
++  const turkey = () => {
++    let tz = '';
++    try { tz = Intl.DateTimeFormat().resolvedOptions().timeZone; } catch { /* no Intl */ }
++    const langs = navigator.languages?.length ? navigator.languages : [navigator.language || ''];
++    return !en || ['Europe/Istanbul', 'Asia/Istanbul', 'Turkey'].includes(tz) || langs.some((l) => /^tr(-|_|$)/i.test(l));
++  };
++  const gpc = () => navigator.globalPrivacyControl === true;
++  let gate = '';                           // '' (no answer yet) · 'ask' · 'off'
++  let region = google ? '' : 'zp';         // who asks: 'zp' · 'google' · '' (not known yet)
++  let tcfTel = 'pending';                  // Google's answer
++  const state = () => (turkey() ? 'off' : gpc() ? 'denied' : gate === 'off' ? 'off' : !gate ? 'pending' : region === 'zp' ? stored() || 'pending' : region === 'google' ? tcfTel : 'pending');
++  const ours = () => gate === 'ask' && region === 'zp' && canStore && !turkey() && !gpc();        // our strip may be used here
++
++  // ---- the strip ----
++  const btn = document.getElementById('cmp-settings');
++  let box = null, gap = null, size = null, shown = false;
++  const drop = () => { size?.disconnect(); box?.remove(); gap?.remove(); box = gap = size = null; };
++  const answer = (tel) => {
++    const byHand = box?.classList.contains('izin--elle');
++    mem = tel;
++    try { localStorage.setItem(KEY, JSON.stringify({ v: V, tel, at: Date.now() })); } catch { /* mem keeps it for this page */ }
++    drop(); refresh();
++    if (byHand) btn.focus();
++  };
++  const el = (tag, cls, text) => { const x = document.createElement(tag); x.className = cls; if (text) x.textContent = text; return x; };
++  const open = (byHand) => {
++    drop();
++    box = el('section', 'izin ' + (byHand ? 'izin--elle' : 'izin--serit'));
++    box.setAttribute('aria-label', T.label);
++    const p = el('p', 'izin__t'), more = el('a', 'izin__a', T.more), row = el('div', 'izin__b');
++    more.href = T.href;
++    p.append(el('strong', '', T.q), ' ' + (byHand ? T.now[state()] + ' ' : ''), more);
++    for (const [tel, text] of [['denied', T.no], ['granted', T.yes]]) {
++      const b = el('button', 'izin__s', text); b.type = 'button';
++      if (byHand) b.setAttribute('aria-pressed', String(state() === tel));
++      b.addEventListener('click', () => answer(tel)); row.append(b);
++    }
++    box.append(p, row);
++    if (byHand) {                          // asked for from the footer: part of the page, right under its button
++      btn.closest('nav').after(box); box.tabIndex = -1; box.focus({ preventScroll: true }); box.scrollIntoView({ block: 'center' });
++    } else {                               // first visit: over the page's bottom edge, focus stays where it is
++      gap = el('div', 'izin-bos'); document.body.append(gap, box);
++      const fit = () => { if (box) gap.style.height = (box.offsetHeight ? box.offsetHeight + 16 : 0) + 'px'; };
++      fit(); if (window.ResizeObserver) { size = new ResizeObserver(fit); size.observe(box); }
++    }
++  };
++  let loaded = document.readyState === 'complete';
++  const draw = () => {
++    if (btn) { if (ours()) { btn.hidden = false; shown = true; } else if (shown) { btn.hidden = true; shown = false; } }
++    const byHand = box?.classList.contains('izin--elle');
++    const want = loaded && ours() && state() === 'pending';
++    if (box && !ours()) drop(); else if (!byHand && Boolean(box) !== want) { if (want) open(false); else drop(); }
++  };
++  // Before portal.js's own listener (Google's message): where our strip is the provider, the footer button is ours.
++  document.addEventListener('click', (e) => {
++    if (!ours() || !btn || !(e.target instanceof Node) || !btn.contains(e.target)) return;
++    e.stopImmediatePropagation();
++    if (box?.classList.contains('izin--elle')) { drop(); draw(); } else open(true);
++  }, true);
++
++  // ---- telling others ----
++  const subs = [];
++  let last = state();
++  let asked = false, seq = 0;              // seq: only the newest gate request counts
++  const askGate = async () => {
++    asked = true;
++    const n = ++seq, stop = new AbortController(), t = setTimeout(() => stop.abort(), 3000);
++    let r = 'off';
++    try {
++      const a = await fetch('/api/izin', { cache: 'no-store', credentials: 'omit', redirect: 'error', signal: stop.signal });
++      if (a.ok && (await a.json())?.tel === 'ask') r = 'ask';
++    } catch { /* offline, late, not JSON: off */ }
++    clearTimeout(t);
++    if (n === seq) { gate = r; refresh(); }
++  };
++  const refresh = () => {
++    if (!asked && !turkey() && !gpc()) askGate();
++    const s = state();
++    if (s !== last) { last = s; subs.forEach((f) => f({ tel: s })); }
++    draw();
++  };
++  window.zpIzin = { durum: () => ({ tel: state() }), dinle: (f) => { subs.push(f); } };
++  addEventListener('storage', (e) => { if (e.key === KEY || e.key === null) { mem = null; if (box?.classList.contains('izin--elle')) drop(); refresh(); } });   // answered or cleared in another tab
++  addEventListener('languagechange', refresh);
++  addEventListener('pageshow', (e) => { if (e.persisted) { asked = false; gate = ''; refresh(); } });      // back from the page cache: maybe another network
++  if (!loaded) addEventListener('load', () => { loaded = true; draw(); }, { once: true });      // drawn after load: not in the LCP
++  refresh();
++
++  // ---- Google's CMP (only with the AdSense tag; it arrives late, portal.js adTag) ----
++  if (google) {
++    const heard = (tc, ok) => {
++      if (!ok || !tc || typeof tc.gdprApplies !== 'boolean' || tc.cmpStatus === 'error') { region = ''; tcfTel = 'pending'; }
++      else if (!tc.gdprApplies) region = 'zp';
++      else {
++        region = 'google';
++        const done = tc.eventStatus === 'tcloaded' || tc.eventStatus === 'useractioncomplete';     // cmpuishown: not answered (yet, or again)
++        tcfTel = !done ? 'pending' : tc.publisher?.consents?.[TCF_PURPOSE] === true ? 'granted' : 'denied';
++      }
++      refresh();
++    };
++    let tries = 0;
++    const wait = () => {
++      if (typeof window.__tcfapi === 'function') window.__tcfapi('addEventListener', 2, heard);
++      else if (tries++ < 240) setTimeout(wait, 500);
++    };
++    wait();
++  }
++})();
+diff --git a/site/assets/portal/oyun-kopru.js b/site/assets/portal/oyun-kopru.js
+index ddfb33b2..f33b0b09 100644
+--- a/site/assets/portal/oyun-kopru.js
++++ b/site/assets/portal/oyun-kopru.js
+@@ -3,8 +3,8 @@
+ // the game said it is ready to do so, and come back whenever that game document is gone.
+ // Envelope: {src: 'zp-game' | 'zp-portal', v: 1, type, ...}, same origin only, only from / to the open game's window.
+ //   game -> portal   ready {game, caps: ['close', 'fullscreen', 'pause']} · close · fullscreen {on}
+-//   portal -> game   init {mode, fs, canFs, lang, utm: {src, med, camp}, d} (answer to ready) · mode {mode, fs} ·
+-//                    pause {reason} / resume {reason}   reason: 'exit' (the "Leave the game?" question) or 'menu'
++//   portal -> game   init {mode, fs, canFs, lang, utm: {src, med, camp}, d, consent: {tel}} (answer to ready) · mode {mode, fs} ·
++//                    consent {consent: {tel}} (the answer changed; izin.js) · pause {reason} / resume {reason}   reason: 'exit' (the "Leave the game?" question) or 'menu'
+ // utm is an object of its own because its src (traffic source) would overwrite the envelope's src.
+ // mode: 'phone' (phone shell) · 'fullscreen' (the game box fills the screen) · 'page' (everything else).
+ (() => {
+@@ -18,6 +18,8 @@
+   // Campaign tags and device class: olcum.js's own record (ziyaret.js, cut out of olcum.js by build.py).
+   const { l: lang, src, med, camp, d } = window.zpZiyaret;
+ 
++  const izin = window.zpIzin;                            // izin.js; not on the page = no consent field = the game records nothing
++
+   const fsEl = () => document.fullscreenElement || document.webkitFullscreenElement || null;
+   const now = () => ({
+     mode: document.body.classList.contains('is-full') ? 'phone' : (fsEl() === frame ? 'fullscreen' : 'page'),
+@@ -78,13 +80,15 @@
+       live = { win, doc, caps: Array.isArray(m.caps) ? m.caps : [] };
+       const at = now();
+       last = at.mode + at.fs;
+-      say('init', { ...at, canFs, lang, utm: { src, med, camp }, d });
++      say('init', { ...at, canFs, lang, utm: { src, med, camp }, d, ...(izin && { consent: izin.durum() }) });
+       show(); hold();
+     } else if (!live) { /* nothing but ready counts before ready */
+     } else if (m.type === 'close') leave();
+     else if (m.type === 'fullscreen') full(m.on === true);
+   });
+ 
++  izin?.dinle((consent) => { if (live && live.win === game()) say('consent', { consent }); });
++
+   document.addEventListener('fullscreenchange', mode);
+   document.addEventListener('webkitfullscreenchange', mode);
+   new MutationObserver(mode).observe(document.body, { attributes: true, attributeFilter: ['class'] });   // is-full

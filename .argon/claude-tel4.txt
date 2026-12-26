@@ -1,0 +1,54 @@
+{
+ "run": "20261223-175318-review-4011",
+ "run_dir": "/data/data/com.termux/files/home/.aiteam/runs/20261223-175318-review-4011",
+ "lead": "claude",
+ "pattern": "review",
+ "author": "claude",
+ "reviewers": [
+  {
+   "name": "rev1",
+   "role": "reviewer",
+   "mate": "claude",
+   "status": "ok",
+   "data": {
+    "verdict": "PASS",
+    "summary": "Taşıma doğru, yayını engelleyen bir kusur bulmadım. Bir düşük önemli belge eksiği var.\n\nİnceleme yalnız dosya okuma ve aramayla yapıldı. Test ve kurulum komutları çalıştırılmadı, sunucuya bağlanılmadı, dosya değiştirilmedi. Gerekçe belgesi ~/projects/zepleron/docs/site-izin-denetim-2.md çalışma dizini dışında olduğu için okuma izni verilmedi, 4. maddeyle karşılaştırma yapılamadı.\n\n- **Birimler:** iki service birimi de /usr/local/lib/zepleron/tel.py çalıştırıyor. Timer yol içermiyor. Belgedeki elle çalıştırılan `sil` ve `bakim` komutları da yeni yolu kullanıyor.\n- **Depodan okunan dosya:** tel.py yalnız standart kütüphaneyi, ortam değişkenlerini ve TEL_DIR'i kullanıyor. `-I` ile çalışma dizini ve kullanıcı paketleri yüklenmiyor. Birimlerde /var/www'ye bağlı başka yol yok.\n- **Yetki ve üst dizin denetimi:** döngü sahipliği ve grup/diğer yazma bitini / köküne kadar denetliyor. Eksik dosyada ve sembolik bağda (mod 777) STOP veriyor.\n- **zptel okuması:** dizin 755, dosya 644 olarak kuruluyor, standart üst dizinlerle zptel okuyabilir.\n- **Kurulum ve geri alma:** toplamlar kurulu kopyalardan alınıyor, sıra tutarlı. Geri alma adımları birimleri durdurup devre dışı bırakıyor; kalan root sahipli kopya kendiliğinden çalışmıyor.\n\nVERDICT: PASS",
+    "findings": [
+     {
+      "severity": "low",
+      "file": "docs/tel.md",
+      "line": 108,
+      "title": "Güncelleme talimatı birim değişikliğini ve daemon-reload'u kapsamıyor",
+      "evidence": "Satır 108-109: autopull'un birimlere dokunmadığı söyleniyor, ama yalnız \"After a change to tel.py repeat this step ... then systemctl restart zepleron-tel\" deniyor. Örnek: depoda zepleron-tel.service veya bakim.service içindeki bir sertleştirme satırı ya da timer'ın OnCalendar değeri değişir. Operatör bu talimata göre yeni birimi kurmaz. Kursa bile 2. adımda daemon-reload yok, restart systemd'nin belleğindeki eski tanımla çalışır ve timer yeniden başlatılmaz.",
+      "suggested_fix": "Cümleyi şöyle genişletin: \"After a change to tel.py or a unit repeat this step with the new sums, then `systemctl daemon-reload && systemctl restart zepleron-tel zepleron-tel-bakim.timer`.\""
+     }
+    ],
+    "confidence": 0.85
+   },
+   "error": "",
+   "violations": [],
+   "seconds": 31.5,
+   "cost_usd": 0.2421581,
+   "tokens": 4411,
+   "raw": "/data/data/com.termux/files/home/.aiteam/runs/20261223-175318-review-4011/rev1"
+  }
+ ],
+ "verdict": "PASS",
+ "findings": [
+  {
+   "severity": "low",
+   "file": "docs/tel.md",
+   "line": 108,
+   "title": "Güncelleme talimatı birim değişikliğini ve daemon-reload'u kapsamıyor",
+   "evidence": "Satır 108-109: autopull'un birimlere dokunmadığı söyleniyor, ama yalnız \"After a change to tel.py repeat this step ... then systemctl restart zepleron-tel\" deniyor. Örnek: depoda zepleron-tel.service veya bakim.service içindeki bir sertleştirme satırı ya da timer'ın OnCalendar değeri değişir. Operatör bu talimata göre yeni birimi kurmaz. Kursa bile 2. adımda daemon-reload yok, restart systemd'nin belleğindeki eski tanımla çalışır ve timer yeniden başlatılmaz.",
+   "suggested_fix": "Cümleyi şöyle genişletin: \"After a change to tel.py or a unit repeat this step with the new sums, then `systemctl daemon-reload && systemctl restart zepleron-tel zepleron-tel-bakim.timer`.\"",
+   "found_by": [
+    "claude"
+   ]
+  }
+ ],
+ "reviewer_verdicts": [
+  "PASS"
+ ]
+}
+rc=0

@@ -1,0 +1,33 @@
+{
+ "run": "20261223-130343-review-8768",
+ "run_dir": "/data/data/com.termux/files/home/.aiteam/runs/20261223-130343-review-8768",
+ "lead": "user",
+ "pattern": "review",
+ "author": "claude",
+ "reviewers": [
+  {
+   "name": "rev1",
+   "role": "reviewer",
+   "mate": "codex",
+   "status": "ok",
+   "data": {
+    "verdict": "PASS",
+    "summary": "A kapandı: game_exit:true + phone_tabs:false build tarafından reddediliyor. B kapandı: aynı belgenin tekrarlanan ready mesajı pause durumunu koruyor; yeni belge bir pause ve kapanışta bir resume alıyor. Salt okunur build ve Node durum testleri geçti; init.utm + d sözleşmeyle uyumlu. Yeni somut gerileme bulunmadı. Tarayıcı testini dosya yazdığı için çalıştırmadım.\nVERDICT: PASS",
+    "findings": [],
+    "confidence": 0.88
+   },
+   "error": "",
+   "violations": [],
+   "seconds": 69.2,
+   "cost_usd": null,
+   "tokens": 417591,
+   "raw": "/data/data/com.termux/files/home/.aiteam/runs/20261223-130343-review-8768/rev1"
+  }
+ ],
+ "verdict": "PASS",
+ "findings": [],
+ "reviewer_verdicts": [
+  "PASS"
+ ]
+}
+rc=0

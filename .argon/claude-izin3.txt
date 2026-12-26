@@ -1,0 +1,111 @@
+{
+ "run": "20261223-175318-review-520b",
+ "run_dir": "/data/data/com.termux/files/home/.aiteam/runs/20261223-175318-review-520b",
+ "lead": "claude",
+ "pattern": "review",
+ "author": "claude",
+ "reviewers": [
+  {
+   "name": "rev1",
+   "role": "reviewer",
+   "mate": "claude",
+   "status": "ok",
+   "data": {
+    "verdict": "PASS",
+    "summary": "Bu tur yalnız kod okumasıdır: oturumda komut çalıştırma aracı yoktu. Hiçbir test koşulmadı, hiçbir senaryo denenmedi; aşağıdaki sonuçlar statik incelemeye dayanır. ~/projects/zepleron/docs/site-izin-denetim-2.md için okuma izni verilmedi, beş bulguyu görev metnindeki başlıklara göre değerlendirdim. Dosya değiştirmedim, sunucuya bağlanmadım.\n\nOkumaya göre beş başlık:\n(1) Yazma ve silme reddinden sonra açılan sayfada canStore false olduğundan saklı kabul sayılmıyor (izin.js:33, 40, 54): kapanmış.\n(2) Normal saatte iki teslim sırası ve eşit saat 'hayır' lehine çözülüyor. Saat geri alınmasında dar bir açık var (bulgu 2).\n(3) İç içe apply ve kapat tek kilitle sıraya giriyor. onbaslat 3 sn sonra kilitsiz 'off' yazıyor, apply bunu mine() ile görüyor: kilitlenme yolu bulmadım.\n(4) Birimler betiği /usr/local/lib/zepleron'dan çalıştırıyor, betik -I ile depodan bir şey okumuyor. Kurulum adımında iki küçük kusur var (bulgu 3 ve 4). `nginx -t`'nin depodan include ettiği conf dosyaları bu farktan önce de vardı, bulgu saymadım.\n(5) current, skipped, load ve run geçersiz UTF-8'e dayanıklı görünüyor: yeni gerileme bulmadım.\n\nDört bulgunun hepsi düşük önemde. Birleştirmeden önce portal/test_izin.py (depo, oyun) ve portal/server/test_izin_ulke.py koşulmalı.\n\nVERDICT: PASS",
+    "findings": [
+     {
+      "severity": "low",
+      "file": "site/assets/portal/izin.js",
+      "line": 56,
+      "title": "Depo yazmayı reddedip silmeye izin veriyorsa kullanıcı kabulünü geri alamıyor, kayıt sonra yeniden sayılıyor",
+      "evidence": "Girdi: saklı zp.izin 'granted', sayfa açılırken depo dolu (setItem atıyor, removeItem çalışıyor). canStore false olur (satır 33), state() 'off', ours() false: alt bilgi düğmesi gizli. Kayıt silinmez; depoda yer açılınca sonraki sayfa yine 'granted' der. Önceki turda düğme duruyor ve kabul silinebiliyordu ('… ve geri alınabilir' testi bu farkta kaldırıldı). docs/izin.md'deki bilinen sınır hem yazma hem silmenin reddini anlatıyor, bu durum onun dışında. Statik okuma, koşulmadı.",
+      "suggested_fix": "Açılışta !canStore ve saklı kayıt 'granted' ise localStorage.removeItem(KEY) dene (try içinde). Silme çalışırsa sonraki yazılabilir sayfa yeniden sorar. Bunun için test ekle: setItem reddediyor, removeItem çalışıyor."
+     },
+     {
+      "severity": "low",
+      "file": "site/assets/portal/izin.js",
+      "line": 42,
+      "title": "Saat geri alınmışsa ve depo yazma ile silmeyi reddediyorsa kanaldan gelen 'hayır' açık sekmede düşüyor",
+      "evidence": "Girdi: depoda {tel:'granted', at:T}; cihaz saati geri alınıyor; A sekmesinde 'Hayır', setItem ve removeItem reddediyor. A, {denied, at:T-δ} yayınlıyor. B'de satır 151 mem'i kuruyor, settle() r.at > mem.at olduğu için hemen siliyor: B 'granted' kalıyor ve oyuna consent gitmiyor. docs/izin.md 'hayır açık sayfalarda geçerlidir' diyor. A'da da bfcache dönüşü (satır 154) aynı yolla kabulü geri getirir. Statik okuma, koşulmadı.",
+      "suggested_fix": "'Hayır' ile birlikte yerine geçtiği kaydın saatini de tut ve gönder (eski = disk()?.at). settle() mem'i yalnız r.at > Math.max(mem.at, mem.eski || 0) ise bıraksın."
+     },
+     {
+      "severity": "low",
+      "file": "docs/izin-ulke/KURULUM.md",
+      "line": 31,
+      "title": "Birimler özet denetiminden önce canlı systemd dizinlerine kuruluyor",
+      "evidence": "Satır 31-33 www-data'nın yazabildiği $K'den doğrudan /etc/systemd/system ve nginx.service.d içine kopyalıyor; denetim satır 35'te. Depodaki birim değiştirilmişse 'dur' demek dosyayı kaldırmaz: sonraki daemon-reload (ör. paket güncellemesi) ya da yeniden başlatma onu yükler ve nginx eki root olarak çalışır.",
+      "suggested_fix": "Önce root'a ait geçici bir dizine (mktemp -d) kopyala, `sha256sum -c` ile denetle, yalnız geçerse hedeflere install et. En azından 'dur' satırına kurulan dosyaları silme komutunu ekle."
+     },
+     {
+      "severity": "low",
+      "file": "docs/izin-ulke/KURULUM.md",
+      "line": 38,
+      "title": "/var/lib/zepleron henüz yoksa sahiplik denetimi yanlışlıkla DUR veriyor",
+      "evidence": "Döngü /var/lib/zepleron'u stat'lıyor. Bu dizini izin tarafında ilk kez, denetimden sonra koşan `guncelle` (satır 43) oluşturuyor; yalnız olay servisi daha önce başlamışsa (StateDirectory=zepleron/olay) vardır. Yoksa stat boş döner, \"$1\" = 0:0 yanlış olur, ok=0 ve DUR. Yeni sunucuda kurulum gereksiz yere durur (güvenli yönde).",
+      "suggested_fix": "Döngüden önce `install -d -o root -g root -m 755 /var/lib/zepleron` ekle."
+     }
+    ],
+    "confidence": 0.6
+   },
+   "error": "",
+   "violations": [],
+   "seconds": 93.0,
+   "cost_usd": 0.40213459999999995,
+   "tokens": 12502,
+   "raw": "/data/data/com.termux/files/home/.aiteam/runs/20261223-175318-review-520b/rev1"
+  }
+ ],
+ "verdict": "PASS",
+ "findings": [
+  {
+   "severity": "low",
+   "file": "site/assets/portal/izin.js",
+   "line": 56,
+   "title": "Depo yazmayı reddedip silmeye izin veriyorsa kullanıcı kabulünü geri alamıyor, kayıt sonra yeniden sayılıyor",
+   "evidence": "Girdi: saklı zp.izin 'granted', sayfa açılırken depo dolu (setItem atıyor, removeItem çalışıyor). canStore false olur (satır 33), state() 'off', ours() false: alt bilgi düğmesi gizli. Kayıt silinmez; depoda yer açılınca sonraki sayfa yine 'granted' der. Önceki turda düğme duruyor ve kabul silinebiliyordu ('… ve geri alınabilir' testi bu farkta kaldırıldı). docs/izin.md'deki bilinen sınır hem yazma hem silmenin reddini anlatıyor, bu durum onun dışında. Statik okuma, koşulmadı.",
+   "suggested_fix": "Açılışta !canStore ve saklı kayıt 'granted' ise localStorage.removeItem(KEY) dene (try içinde). Silme çalışırsa sonraki yazılabilir sayfa yeniden sorar. Bunun için test ekle: setItem reddediyor, removeItem çalışıyor.",
+   "found_by": [
+    "claude"
+   ]
+  },
+  {
+   "severity": "low",
+   "file": "site/assets/portal/izin.js",
+   "line": 42,
+   "title": "Saat geri alınmışsa ve depo yazma ile silmeyi reddediyorsa kanaldan gelen 'hayır' açık sekmede düşüyor",
+   "evidence": "Girdi: depoda {tel:'granted', at:T}; cihaz saati geri alınıyor; A sekmesinde 'Hayır', setItem ve removeItem reddediyor. A, {denied, at:T-δ} yayınlıyor. B'de satır 151 mem'i kuruyor, settle() r.at > mem.at olduğu için hemen siliyor: B 'granted' kalıyor ve oyuna consent gitmiyor. docs/izin.md 'hayır açık sayfalarda geçerlidir' diyor. A'da da bfcache dönüşü (satır 154) aynı yolla kabulü geri getirir. Statik okuma, koşulmadı.",
+   "suggested_fix": "'Hayır' ile birlikte yerine geçtiği kaydın saatini de tut ve gönder (eski = disk()?.at). settle() mem'i yalnız r.at > Math.max(mem.at, mem.eski || 0) ise bıraksın.",
+   "found_by": [
+    "claude"
+   ]
+  },
+  {
+   "severity": "low",
+   "file": "docs/izin-ulke/KURULUM.md",
+   "line": 31,
+   "title": "Birimler özet denetiminden önce canlı systemd dizinlerine kuruluyor",
+   "evidence": "Satır 31-33 www-data'nın yazabildiği $K'den doğrudan /etc/systemd/system ve nginx.service.d içine kopyalıyor; denetim satır 35'te. Depodaki birim değiştirilmişse 'dur' demek dosyayı kaldırmaz: sonraki daemon-reload (ör. paket güncellemesi) ya da yeniden başlatma onu yükler ve nginx eki root olarak çalışır.",
+   "suggested_fix": "Önce root'a ait geçici bir dizine (mktemp -d) kopyala, `sha256sum -c` ile denetle, yalnız geçerse hedeflere install et. En azından 'dur' satırına kurulan dosyaları silme komutunu ekle.",
+   "found_by": [
+    "claude"
+   ]
+  },
+  {
+   "severity": "low",
+   "file": "docs/izin-ulke/KURULUM.md",
+   "line": 38,
+   "title": "/var/lib/zepleron henüz yoksa sahiplik denetimi yanlışlıkla DUR veriyor",
+   "evidence": "Döngü /var/lib/zepleron'u stat'lıyor. Bu dizini izin tarafında ilk kez, denetimden sonra koşan `guncelle` (satır 43) oluşturuyor; yalnız olay servisi daha önce başlamışsa (StateDirectory=zepleron/olay) vardır. Yoksa stat boş döner, \"$1\" = 0:0 yanlış olur, ok=0 ve DUR. Yeni sunucuda kurulum gereksiz yere durur (güvenli yönde).",
+   "suggested_fix": "Döngüden önce `install -d -o root -g root -m 755 /var/lib/zepleron` ekle.",
+   "found_by": [
+    "claude"
+   ]
+  }
+ ],
+ "reviewer_verdicts": [
+  "PASS"
+ ]
+}
+rc=0

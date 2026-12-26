@@ -1,0 +1,11 @@
+# T77 — Totem Quest CANLI YAYIN (sahip onayı: 'yayına alın artık'; Site denetçi PASS 569222f; DNS artık çözülüyor)
+Çalışma ağacı ~/projects/zepleron-website-tq, dal totemquest-hazirlik (uç 569222f), paket e7e26f6-20261213 (denetçi: indirme klasöründeki efa1858 yeniden üretimi yalnız sürüm yazısı; e7e26f6 ile yayınla).
+0. Ön şart: `curl https://tq.zepleron.com/healthcheck` 200. Değilse DUR, DENGE rapor et (DNS/sertifika).
+1. origin/main güncel ucuna rebase (çakışma/değişen site dosyaları varsa build.py yeniden, nginx_check, git diff incele); push main. (Profil dalı ec8dd6a ayrı iş, ona dokunma; main'de zp.js oyun listeleri prensesinyolu içeriyorsa ve test_zp kırılıyorsa totemquest'e çevir.)
+2. droplet'e nginx conf kopyala (önceki yayın yolu: ssh/deploy, docs/DURUM.md ve site/README'ye bak; sır yazma), `nginx -t`, reload. Cron içerik çekimini bekle (≤2 dk) ve canlıda dosyaları doğrula.
+3. Canlı doğrulama: https://zepleron.com/totemquest/play/ game.js sha256 = site/totemquest/play/game.js; /oyun/totemquest/ ve /en/game/totemquest/ 200; ana sayfa kartı; /prensesinyolu/ -> 301 /oyun/totemquest/; 915x412 (dikey çevir katmanı, sekmeler tıklanabilir) ve 412x915 (menü, bot ayar, masa) ?zone=1; web oyun tq.zepleron.com'a bağlanıyor (WebSocket açılıyor, konsol hatası 0). Kanıt /storage/emulated/0/Download/totemquest-yayin/canli/.
+4. docs/DURUM.md'ye tek satır: main sha + geri alma komutu. Prensesin Yolu PAKETİ ve /prensesinyolu/play/ bloğunu SİLME (ayrı karar).
+5. Rapor: tek satır sonuç + kanıt yolu + geri alma. Sorun çıkarsa geri al, bildir.
+
+## EK (T78, 13 Ara): DNS AÇILDI — HEMEN YAYINLA
+tq.zepleron.com artık A 158.180.58.125 (dns.google Status 0; `curl --resolve tq.zepleron.com:443:158.180.58.125 https://tq.zepleron.com/healthcheck` 200). UYARI: telefonun yerel çözümleyicisi NXDOMAIN'i önbelleğe almış olabilir (düz curl hâlâ 000 veriyor): kontrolleri `--resolve` ile yap; headless Chromium'da `--host-resolver-rules="MAP tq.zepleron.com 158.180.58.125"` kullan. Ön şart sayılan healthcheck'i bu yolla doğrula, düz curl 000 diye durma. Adımlar 1-5 aynen: main rebase+push, droplet nginx kopyala/-t/reload, canlıda 412x915 + 915x412 + masaüstü 1366x768, SUNUCUYA BAĞLANIP MAÇ BAŞLATMA (VS BOTS, WebSocket açılıyor, ilk hamle/durum güncellemesi geliyor), kanıt canli/. Bitince tek satır + canlı URL.

@@ -1,0 +1,149 @@
+{
+ "run": "20261223-130443-review-0836",
+ "run_dir": "/data/data/com.termux/files/home/.aiteam/runs/20261223-130443-review-0836",
+ "lead": "user",
+ "pattern": "review",
+ "author": "codex",
+ "reviewers": [
+  {
+   "name": "rev1",
+   "role": "reviewer",
+   "mate": "claude",
+   "status": "ok",
+   "data": {
+    "verdict": "REVISE",
+    "summary": "Kritik ya da yüksek önemde kusur bulmadım. Yayından önce düzeltilmesi gerekenler: gizlilik metnindeki saklama süresi, scan() yarışı ve kota tasarımı.\n\nSINIRLAR:\n- test_tel.py KOŞULMADI ve deneme yapılmadı; bu oturumda yalnız okuma ve arama araçları var, komut çalıştırılamıyor. Aşağıdaki her şey kod okumasına dayanıyor.\n- Sözleşme (web-telemetri-standardi-v1.md) ve iş emri (gorev-tel-v1.md) için okuma izni verilmedi. Sözleşmeye uygunluk denetlenmedi.\n- test_tel.py'nin ilk 299 satırını araç çıktısından ayrıca açmadım; yalnız verilen diff'ten gördüm (kırpık yer dışında).\n\nSekiz başlığın okuma sonucu:\n1. DoS: Content-Length eksik, yinelenen ya da hatalı olunca ve chunked gövdede red var. Gövde 32 KB ile sınırlı. Yavaş gövdeyi nginx tamponu karşılıyor. pid tablosu 20000 ile sınırlı. Kalan risk kota tüketimi (bulgu 2).\n2. Doğrulama: NaN, Infinity, 1e999, bool-int karışımı, dev tamsayı, yinelenen anahtar ve derin JSON reddediliyor. Satır sonu enjeksiyonu yolu görmedim (token'lar fullmatch, ensure_ascii). Zorunlu ve koşullu alan mantığı doğru görünüyor.\n3. sil ve bakim birbirine .bakim.kilit ile, bugünün dosyasında servise .kilit ile bağlı. Bulgu 3, 4 ve 5'e bakın.\n4. Export: anahtar yoksa ya da yanlışsa 401. gun regex'i ve tarih denetimi yol kaçışına izin vermiyor.\n5. Kota: gün sayacı yeniden başlatmada satır sayısından geri geliyor. pid kotaları sıfırlanıyor (belgelenmiş). 2 GB tavanı için bulgu 2.\n6. IP ve UA: tel.py hiçbir şey yazmıyor; iki nginx location'ında access ve error log kapalı. http:// ve www yönlendirme blokları ile /api/tel/v1/ gibi yanlış yollar genel günlüğe düşer; olağan istemcide oluşmaz.\n7. nginx: mevcut location'lar ve olay sayacı değişmiyor. Servis yokken yalnız tel yolları 502 verir. nginx -t burada koşulmadı.\n8. Gizlilik: bulgu 1.\n\nVERDICT: REVISE",
+    "findings": [
+     {
+      "severity": "medium",
+      "file": "docs/taslak-gizlilik-tel-v1.md",
+      "line": 29,
+      "title": "Gizlilik metni '90 gün içinde silinir' diyor; kod kaydı 91. güne kadar tutuyor",
+      "evidence": "tel.py:553 yalnız (today - date).days > 90 olanı siliyor. D günü 00:00'da alınan kayıt, D+91 günü 03:20-03:30'daki zamanlayıcıya kadar durur (yaklaşık 91,15 gün). docs/tel.md de 'exactly 90 days old is kept' diyor. Taslağın 29. ve 67. satırları 'en geç 90 gün içinde' / 'within 90 days' diyor; 39 ve 79 da aynı süreyi veriyor. Ayrıca silme yalnız bakim zamanlayıcısına bağlı.",
+      "suggested_fix": "Koşulu >= 90 yapın (sözleşme sınır gününü tutmayı istemiyorsa) ve testteki 90 gün sınırını güncelleyin. Sözleşme istiyorsa metni 'en geç 92 gün' gibi gerçek üst sınıra çekin."
+     },
+     {
+      "severity": "medium",
+      "file": "site/deploy/nginx/zepleron.conf",
+      "line": 387,
+      "title": "Tek bir kaynak günlük bayt kotasını yaklaşık 2 saatte doldurup herkesin kaydını kesebilir; 2 GB tavanı kalıcı kesintiye dönebilir",
+      "evidence": "nginx sınırı IP başına 30 istek/dk. Geçerli bir paket 32 KB'a yakın olabilir (path 201 sayı, birkaç olay). 100 MB / 32 KB yaklaşık 3100 paket, yani 30/dk ile yaklaşık 105 dk. pid her istekte değiştirilebildiği için PID_* kotaları engel olmaz. Sonrasında tel.py:328-330 gün sonuna kadar herkese 429 döner. 2 GB tavanı günlerce tekrarla dolar ve 90 günlük silmeye kadar yazma kapalı kalır. $binary_remote_addr IPv6'da tek adres saydığı için bir /64 sahibi IP sınırını da aşar (sunucu [::]:443 dinliyor). Deneme yapılmadı; hesap koddan.",
+      "suggested_fix": "IPv6'yı map ile /64'e indirerek sınırlayın ve IP başına günlük ya da saatlik bir tavan düşünün. Dizin doluluğu için uyarı ya da izleme ekleyin. Sözleşme bu riski kabul ediyorsa docs/tel.md'ye yazın."
+     },
+     {
+      "severity": "low",
+      "file": "portal/server/tel.py",
+      "line": 291,
+      "title": "scan(), sil/bakim dosya silerken FileNotFoundError alır; servis paketi 503 ile düşürür",
+      "evidence": "scan() önce TEL_DIR.iterdir() ile adları alıyor, sonra her biri için p.lstat() ve p.stat() çağırıyor. sil geçmiş günleri ve bakim tüm işlemlerini .kilit tutmadan yapıyor (.tmp-* oluşturma, os.replace, unlink: tel.py:536, 546-573). Listede görülen dosya lstat'tan önce kaybolursa FileNotFoundError oluşur, append() bunu OSError sayıp 503 döner (tel.py:344). Store.__init__ sırasında olursa servis açılışta çıkar. Pencere dar; yarış testi yalnız bugünün dosyasını deniyor.",
+      "suggested_fix": "scan içinde her dosya için tek lstat yapın ve FileNotFoundError'ı atlayın. Taramada kaybolan dosya için bir test ekleyin."
+     },
+     {
+      "severity": "low",
+      "file": "portal/server/tel.py",
+      "line": 530,
+      "title": "sil, yarım kalmış .tmp-* dosyalarındaki pid kayıtlarını silmiyor ama başarı bildiriyor",
+      "evidence": "bakim SIGKILL, MemoryMax ya da elektrik kesintisiyle ölürse temporary() içindeki finally koşmaz. .tmp-XXXX dosyası o günün tüm satırlarını (silinecek pid dahil) sıkıştırılmış olarak tutar. sil yalnız day_files() (DAY_FILE adları) üzerinde dönüyor. Kalıntı ancak sonraki bakim'de (en geç yaklaşık 24 saat) silinir; zamanlayıcı kapalıysa (docs/tel.md geri alma adımı) süresiz kalır.",
+      "suggested_fix": "sil, .bakim.kilit altında başlarken .tmp-* dosyalarını da silsin; bakim ile aynı kod kullanılabilir. Buna bir test ekleyin."
+     },
+     {
+      "severity": "low",
+      "file": "portal/server/tel.py",
+      "line": 599,
+      "title": "Tek bir bozuk gzip günü sonraki günlerin silinmesini ve sıkıştırılmasını durdurur; zlib.error hiç yakalanmıyor",
+      "evidence": "sil ve bakim günleri sırayla işliyor, dosya başına hata yakalama yok (tel.py:530-538, 552-575). Bozuk bir .jsonl.gz BadGzipFile, EOFError ya da zlib.error fırlatır ve döngü orada biter. sil, sonraki günlerde pid kayıtlarını bırakır. bakim her gece aynı yerde durur. zlib.error OSError ya da ValueError alt sınıfı olmadığından main() onu yakalamaz; export'ta da (tel.py:455) listede yok.",
+      "suggested_fix": "Hatayı dosya başına yakalayın (zlib.error dahil), dosya adını (pid ya da veri olmadan) stderr'e yazın, kalan günlere devam edin ve sonunda sıfır olmayan kodla çıkın."
+     },
+     {
+      "severity": "low",
+      "file": "docs/taslak-gizlilik-tel-v1.md",
+      "line": 23,
+      "title": "TR ve EN saat yuvarlama cümlesi aynı şeyi söylemiyor",
+      "evidence": "TR: 'tam saate yuvarlanır'. EN (satır 60): 'rounded down to the hour'. Kod aşağı yuvarlıyor (tel.py:325, %H:00).",
+      "suggested_fix": "TR metni 'tam saate aşağı yuvarlanır' yapın."
+     }
+    ],
+    "confidence": 0.65
+   },
+   "error": "",
+   "violations": [],
+   "seconds": 522.1,
+   "cost_usd": 0.5234829,
+   "tokens": 13110,
+   "raw": "/data/data/com.termux/files/home/.aiteam/runs/20261223-130443-review-0836/rev1"
+  }
+ ],
+ "verdict": "REVISE",
+ "findings": [
+  {
+   "severity": "medium",
+   "file": "docs/taslak-gizlilik-tel-v1.md",
+   "line": 29,
+   "title": "Gizlilik metni '90 gün içinde silinir' diyor; kod kaydı 91. güne kadar tutuyor",
+   "evidence": "tel.py:553 yalnız (today - date).days > 90 olanı siliyor. D günü 00:00'da alınan kayıt, D+91 günü 03:20-03:30'daki zamanlayıcıya kadar durur (yaklaşık 91,15 gün). docs/tel.md de 'exactly 90 days old is kept' diyor. Taslağın 29. ve 67. satırları 'en geç 90 gün içinde' / 'within 90 days' diyor; 39 ve 79 da aynı süreyi veriyor. Ayrıca silme yalnız bakim zamanlayıcısına bağlı.",
+   "suggested_fix": "Koşulu >= 90 yapın (sözleşme sınır gününü tutmayı istemiyorsa) ve testteki 90 gün sınırını güncelleyin. Sözleşme istiyorsa metni 'en geç 92 gün' gibi gerçek üst sınıra çekin.",
+   "found_by": [
+    "claude"
+   ]
+  },
+  {
+   "severity": "medium",
+   "file": "site/deploy/nginx/zepleron.conf",
+   "line": 387,
+   "title": "Tek bir kaynak günlük bayt kotasını yaklaşık 2 saatte doldurup herkesin kaydını kesebilir; 2 GB tavanı kalıcı kesintiye dönebilir",
+   "evidence": "nginx sınırı IP başına 30 istek/dk. Geçerli bir paket 32 KB'a yakın olabilir (path 201 sayı, birkaç olay). 100 MB / 32 KB yaklaşık 3100 paket, yani 30/dk ile yaklaşık 105 dk. pid her istekte değiştirilebildiği için PID_* kotaları engel olmaz. Sonrasında tel.py:328-330 gün sonuna kadar herkese 429 döner. 2 GB tavanı günlerce tekrarla dolar ve 90 günlük silmeye kadar yazma kapalı kalır. $binary_remote_addr IPv6'da tek adres saydığı için bir /64 sahibi IP sınırını da aşar (sunucu [::]:443 dinliyor). Deneme yapılmadı; hesap koddan.",
+   "suggested_fix": "IPv6'yı map ile /64'e indirerek sınırlayın ve IP başına günlük ya da saatlik bir tavan düşünün. Dizin doluluğu için uyarı ya da izleme ekleyin. Sözleşme bu riski kabul ediyorsa docs/tel.md'ye yazın.",
+   "found_by": [
+    "claude"
+   ]
+  },
+  {
+   "severity": "low",
+   "file": "portal/server/tel.py",
+   "line": 291,
+   "title": "scan(), sil/bakim dosya silerken FileNotFoundError alır; servis paketi 503 ile düşürür",
+   "evidence": "scan() önce TEL_DIR.iterdir() ile adları alıyor, sonra her biri için p.lstat() ve p.stat() çağırıyor. sil geçmiş günleri ve bakim tüm işlemlerini .kilit tutmadan yapıyor (.tmp-* oluşturma, os.replace, unlink: tel.py:536, 546-573). Listede görülen dosya lstat'tan önce kaybolursa FileNotFoundError oluşur, append() bunu OSError sayıp 503 döner (tel.py:344). Store.__init__ sırasında olursa servis açılışta çıkar. Pencere dar; yarış testi yalnız bugünün dosyasını deniyor.",
+   "suggested_fix": "scan içinde her dosya için tek lstat yapın ve FileNotFoundError'ı atlayın. Taramada kaybolan dosya için bir test ekleyin.",
+   "found_by": [
+    "claude"
+   ]
+  },
+  {
+   "severity": "low",
+   "file": "portal/server/tel.py",
+   "line": 530,
+   "title": "sil, yarım kalmış .tmp-* dosyalarındaki pid kayıtlarını silmiyor ama başarı bildiriyor",
+   "evidence": "bakim SIGKILL, MemoryMax ya da elektrik kesintisiyle ölürse temporary() içindeki finally koşmaz. .tmp-XXXX dosyası o günün tüm satırlarını (silinecek pid dahil) sıkıştırılmış olarak tutar. sil yalnız day_files() (DAY_FILE adları) üzerinde dönüyor. Kalıntı ancak sonraki bakim'de (en geç yaklaşık 24 saat) silinir; zamanlayıcı kapalıysa (docs/tel.md geri alma adımı) süresiz kalır.",
+   "suggested_fix": "sil, .bakim.kilit altında başlarken .tmp-* dosyalarını da silsin; bakim ile aynı kod kullanılabilir. Buna bir test ekleyin.",
+   "found_by": [
+    "claude"
+   ]
+  },
+  {
+   "severity": "low",
+   "file": "portal/server/tel.py",
+   "line": 599,
+   "title": "Tek bir bozuk gzip günü sonraki günlerin silinmesini ve sıkıştırılmasını durdurur; zlib.error hiç yakalanmıyor",
+   "evidence": "sil ve bakim günleri sırayla işliyor, dosya başına hata yakalama yok (tel.py:530-538, 552-575). Bozuk bir .jsonl.gz BadGzipFile, EOFError ya da zlib.error fırlatır ve döngü orada biter. sil, sonraki günlerde pid kayıtlarını bırakır. bakim her gece aynı yerde durur. zlib.error OSError ya da ValueError alt sınıfı olmadığından main() onu yakalamaz; export'ta da (tel.py:455) listede yok.",
+   "suggested_fix": "Hatayı dosya başına yakalayın (zlib.error dahil), dosya adını (pid ya da veri olmadan) stderr'e yazın, kalan günlere devam edin ve sonunda sıfır olmayan kodla çıkın.",
+   "found_by": [
+    "claude"
+   ]
+  },
+  {
+   "severity": "low",
+   "file": "docs/taslak-gizlilik-tel-v1.md",
+   "line": 23,
+   "title": "TR ve EN saat yuvarlama cümlesi aynı şeyi söylemiyor",
+   "evidence": "TR: 'tam saate yuvarlanır'. EN (satır 60): 'rounded down to the hour'. Kod aşağı yuvarlıyor (tel.py:325, %H:00).",
+   "suggested_fix": "TR metni 'tam saate aşağı yuvarlanır' yapın.",
+   "found_by": [
+    "claude"
+   ]
+  }
+ ],
+ "reviewer_verdicts": [
+  "REVISE"
+ ]
+}
+rc=0

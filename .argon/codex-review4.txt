@@ -1,0 +1,33 @@
+{
+ "run": "20261223-122251-review-c04a",
+ "run_dir": "/data/data/com.termux/files/home/.aiteam/runs/20261223-122251-review-c04a",
+ "lead": "user",
+ "pattern": "review",
+ "author": "claude",
+ "reviewers": [
+  {
+   "name": "rev1",
+   "role": "reviewer",
+   "mate": "codex",
+   "status": "ok",
+   "data": {
+    "verdict": "PASS",
+    "summary": "Somut regresyon bulunmadı. Eski/bilinmeyen oyunlar tüm kalıcı yazımlardan önce reddediliyor; yalnız hız sınırı önbelleği güncelleniyor. Profil ve rozet XP’si ortak kaynaktan hesaplanıyor, birleşim taban XP’si tekrar sayılmıyor. Oyun/süre rozetleri aktif listeyle sınırlı; liste games.json ile eşleşiyor. Profil testleri 121/121 geçti. ZP testlerinde 111 kontrol geçti; eksik golden dosyası nedeniyle toplam sonuç başarısız. Goja üzerinde çalıştırılmadı, dosya değiştirilmedi.\nVERDICT: PASS",
+    "findings": [],
+    "confidence": 0.94
+   },
+   "error": "",
+   "violations": [],
+   "seconds": 78.1,
+   "cost_usd": null,
+   "tokens": 535165,
+   "raw": "/data/data/com.termux/files/home/.aiteam/runs/20261223-122251-review-c04a/rev1"
+  }
+ ],
+ "verdict": "PASS",
+ "findings": [],
+ "reviewer_verdicts": [
+  "PASS"
+ ]
+}
+rc=0

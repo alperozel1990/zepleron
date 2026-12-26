@@ -1,0 +1,619 @@
+diff --git a/docs/izin-ulke/KURULUM.md b/docs/izin-ulke/KURULUM.md
+index 3f7338fa..737bc85e 100644
+--- a/docs/izin-ulke/KURULUM.md
++++ b/docs/izin-ulke/KURULUM.md
+@@ -19,19 +19,41 @@ Kurulmadan istemci zaten `off` görür (404): şerit çıkmaz, kayıt olmaz.
+    nginx.org deposundan nginx kuruluysa modül uymaz: DUR. Önce `apt-get -s install libnginx-mod-http-geoip2` nginx'i değiştirmek istemediğini göstermeli.
+    nginx güvenlik güncellemelerinden sonra modül de aynı anda yükselmeli (`apt list --upgradable`), yoksa nginx açılmaz.
+    `nginx -T | grep -n 'conf.d/\*.conf'` satır vermeli (http düzeyinde dahil).
+-2. Betik dosyaları sunucuya gelince (main'e girince autopull getirir; nginx'e etkisi yok):
++2. Betik ve birimler (`/var/www/zepleron` www-data'nın yazabildiği depodur; root olarak çalışan hiçbir şey oradan ÇALIŞTIRILMAZ):
+    ```sh
+-   python3 -I /var/www/zepleron/portal/server/izin_ulke.py guncelle     # "in use: dbip-YYYY-AA.mmdb"
+-   python3 -I /var/www/zepleron/portal/server/izin_ulke.py durum
+-   install -m 644 /var/www/zepleron/portal/server/zepleron-izin-ulke.{service,timer} /etc/systemd/system/
++   # önce telefonda ya da PC'de, GitHub'daki denetlenmiş commit'ten: beklenen özetler
++   for f in izin_ulke.py zepleron-izin-ulke.service zepleron-izin-ulke.timer nginx-izin-onbaslat.conf; do
++     echo "$(git show <commit>:portal/server/$f | sha256sum | cut -d' ' -f1)  $f"; done > izin.sha256
++   # sunucuda, root: önce yalnız root'un geçici dizinine
++   K=/var/www/zepleron/portal/server; T=$(mktemp -d /root/zepleron.XXXXXX)
++   for f in izin_ulke.py zepleron-izin-ulke.service zepleron-izin-ulke.timer nginx-izin-onbaslat.conf; do cp $K/$f $T/; done
++   cat > $T/izin.sha256      # izin.sha256 dosyasının içeriğini yapıştır, Ctrl-D
++   # özetler tutmazsa hiçbir şey kurulmaz; 4 satır OK ve KURULDU görülmeli
++   cd $T && [ $(wc -l < izin.sha256) = 4 ] && sha256sum -c --strict izin.sha256 && {
++     install -d -o root -g root -m 755 /usr/local/lib/zepleron /var/lib/zepleron /etc/systemd/system/nginx.service.d &&
++     install -o root -g root -m 644 izin_ulke.py /usr/local/lib/zepleron/ &&
++     install -o root -g root -m 644 zepleron-izin-ulke.service zepleron-izin-ulke.timer /etc/systemd/system/ &&
++     install -o root -g root -m 644 nginx-izin-onbaslat.conf /etc/systemd/system/nginx.service.d/zepleron-izin.conf
++   } && echo KURULDU || echo DUR
++   cd / && rm -r "$T"
++   # sahiplik ve yazma yetkisi, üst dizinlerle: son satır TEMİZ olmalı; DUR derse hiçbirini çalıştırma
++   ok=1; for p in /usr/local/lib/zepleron/izin_ulke.py /etc/systemd/system/zepleron-izin-ulke.{service,timer} \
++            /etc/systemd/system/nginx.service.d/zepleron-izin.conf /etc/nginx/conf.d /var/lib/zepleron; do
++     while :; do
++       set -- $(stat -c '%u:%g %a' "$p"); [ "$1" = 0:0 ] && [ $((0$2 & 022)) = 0 ] || { ok=0; echo "? $p $*"; }
++       [ "$p" = / ] && break; p=$(dirname "$p"); done; done; [ $ok = 1 ] && echo TEMİZ || echo DUR
+    systemd-analyze verify /etc/systemd/system/zepleron-izin-ulke.service
+-   systemctl daemon-reload && systemctl enable --now zepleron-izin-ulke.timer
++   python3 -I /usr/local/lib/zepleron/izin_ulke.py guncelle     # "in use: dbip-YYYY-AA.mmdb"
++   python3 -I /usr/local/lib/zepleron/izin_ulke.py durum
+    ```
++   **Güncelleme elle yapılır:** autopull yalnız depoyu yeniler, `/usr/local/lib/zepleron` kopyasını ve birimleri DEĞİŞTİRMEZ. Betik ya da birim değişince bu
++   adım yeniden uygulanır (yeni özetlerle), sonra `systemctl daemon-reload && systemctl restart zepleron-izin-ulke.timer` ve `izin_ulke.py kontrol`.
++   nginx birim eki sonraki nginx başlatmasında geçerli olur.
+ 3. Başlatma ön denetimi (blok siteye girmeden ÖNCE; yoksa bozuk veritabanı siteyi kapatabilir):
+    ```sh
+    systemctl cat nginx | grep ExecStartPre       # paketin satırı ekteki son satırla aynı olmalı; değilse eki ona göre düzelt
+-   install -D -m 644 /var/www/zepleron/portal/server/nginx-izin-onbaslat.conf /etc/systemd/system/nginx.service.d/zepleron-izin.conf
+    systemctl daemon-reload && systemctl show nginx -p ExecStartPre
++   systemctl enable --now zepleron-izin-ulke.timer
+    ```
+    Yeni makine canlıya alınmadan bir kez denenir: kullanılan `.mmdb` geçici olarak başka ada taşınır, `systemctl restart nginx` → site açık,
+    `/api/izin` `off`; dosya geri taşınır, `izin_ulke.py kontrol` → yeniden açık.
+@@ -45,11 +67,12 @@ Kurulmadan istemci zaten `off` görür (404): şerit çıkmaz, kayıt olmaz.
+ 6. Bundan sonra bir oyuna `tel: true` verilebilir.
+ 
+ ## Geri alma
++Komut: `python3 -I /usr/local/lib/zepleron/izin_ulke.py …`. Komutlar sıraya girer; "another run holds the lock" derse yeniden dene (`kapat`ın isteği yine de kalır).
+ | Durum | Komut (`izin_ulke.py …`) |
+ |---|---|
+ | Yeni ayın dosyası kötü | `geri` (o ay bir daha indirilmez) |
+ | Ölçümü hemen durdur | `kapat` (günlük koşu açmaz), yeniden: `ac` |
+-| Tamamen kaldır | önce `zepleron.conf` bloğu geri alınır, sonra `/etc/nginx/conf.d/zepleron-izin.conf`, nginx birim eki ve zamanlayıcı silinir, en son modül |
++| Tamamen kaldır | önce `zepleron.conf` bloğu geri alınır, sonra `/etc/nginx/conf.d/zepleron-izin.conf`, nginx birim eki, zamanlayıcı ve `/usr/local/lib/zepleron/izin_ulke.py` silinir, en son modül |
+ 
+ ## Güvenli düşüş
+ - nginx dosyasında veritabanının geçerli olduğu 60 gün tek tek yazılıdır: betik hiç çalışmasa da 60. günden sonra yanıt `off`.
+diff --git a/docs/izin.md b/docs/izin.md
+index b3e8f269..f33cf74e 100644
+--- a/docs/izin.md
++++ b/docs/izin.md
+@@ -15,11 +15,15 @@ yoksa hiçbir sayfa `izin.js` / `izin.css` yüklemez ve üretilen sayfalar aynı
+ 5. Etiket açık (`ADSENSE_SCRIPT = True`) → bölge `__tcfapi`'den: `gdprApplies: true` → yalnız Google sorar, yanıt
+    `publisher.consents[8]` VE `[10]` (Uyum D13; Google'da ikisi de "Consent" ayarlı olmalı); `false` → bizim şerit; belirsiz ya da hata → `pending`, kimse sormaz.
+ 
+-`off`'ta alt bilgi düğmesi bizim için açılmaz. Tarayıcı depolaması kapalıysa hiç sorulmaz (yanıt hatırlanamaz) ve kayıt yapılmaz.
++`off`'ta alt bilgi düğmesi bizim için açılmaz. Tarayıcı depolaması kapalıysa durum `off`: hiç sorulmaz (yanıt hatırlanamaz) ve kayıt yapılmaz.
+ Yanıt başka sekmede değişirse açık oyuna da `consent` gider.
+ 
+-Yanıt depoya yazılamazsa (dolu depo): bu sayfada depodakinden önce gelir, hemen uygulanır, eski kayıt silinir (sonraki sayfada eski "kabul"
+-geri gelmez, yeniden sorulur), açık sekmelere `BroadcastChannel('zp.izin')` ile gider. Depoda sürümü (`v`) tanınmayan kayıt yanıt sayılmaz.
++Sayfa açılırken depo yazılamıyorsa (deneme anahtarı yazılıp silinir) durum `off`: saklı "kabul" sayılmaz, çünkü geri alınması
++saklanamazdı; silinebiliyorsa silinir (depo dolu), yer açılınca yeniden sorulur.
++Yanıt sonradan yazılamazsa (dolu depo) bu sayfada depodakinden önce gelir, hemen uygulanır, eski kayıt silinir (sonraki sayfada eski "kabul" geri
++gelmez). Açık sekmelere `BroadcastChannel('zp.izin')` ile yalnız "hayır" gider ve kanaldan yalnız o kabul edilir; "kabul" sekmelere yalnız depodan
++geçer. Olaylar ters sırayla gelebilir: yanıtın saati (`at`) karar verir, eşitlikte "hayır" kalır. "Hayır", yerine geçtiği kaydın saatini de
++taşır (`eski`, yalnız bellekte ve kanalda): cihaz saati geri alınmışsa da o kayıt daha yeni sayılmaz. Depoda sürümü (`v`) tanınmayan kayıt yanıt sayılmaz.
+ Alt bilgi paneli açıkken Google'ın mesajı gelirse panel kapanır; mesaj ekrandayken panel açılmaz.
+ 
+ ## Reklam satırı yok
+@@ -45,10 +49,16 @@ Tek metin `tel-v1` dalında: `docs/taslak-gizlilik-tel-v1.md` (ülke kontrolü U
+ "Ayrıntılar" o metnin hamle kaydı bölümüne gider: `/gizlilik/#hamle-kaydi`, `/en/privacy/#move-recording` (Uyum D17). `build.py` `izin_capa()`:
+ yayında `tel: true` oyun varken iki gizlilik kaynağında çapa birer kez yoksa build durur; banner bölümden önce yayınlanamaz.
+ 
++## Ülke kapısı: kilit ve nginx'in başlaması
++`izin_ulke.py`'nin dosya değiştiren komutları tek kilitle (`/var/lib/zepleron/izin/kilit`) sıraya girer; bir komut 60 sn bekler, alamazsa 1 ile çıkar.
++İndirme kilidi tutmaz. `onbaslat` en çok 3 sn bekler, alamazsa kilitsiz `off` yazar: kilidi tutan koşunun `systemctl reload`'u yeniden başlatmanın
++arkasında bekliyor olabilir, ikisi birbirini beklerse site açılmaz. O koşu dosyasının değiştiğini görür, 1 ile çıkar; sonraki koşu kapıyı yeniden açar.
++
+ ## Bilinmeyen
+ - Google yayıncı amacının `publisher.consents[8]` / `[10]`'a düştüğü gerçek CMP ile görülmedi; düşmezse sonuç `denied`, kayıt yok.
+ - Gerçek CMP'nin arayüzü `.fc-consent-root` varsayıldı (portal.js ile aynı); o öğe sayfadayken bizim şerit gizli.
+-- Depo hem yazmayı hem silmeyi reddederse eski kayıt kalır: yeni yanıt yalnız açık sayfalarda geçerlidir.
++- Depo hem yazmayı hem silmeyi reddederken verilen "hayır" açık sayfalarda geçerlidir ve depo öyle kaldıkça sonraki sayfalar `off`tur. Depo daha
++  sonra yeniden yazılabilir olursa eski kabul kaydı yeniden sayılır; tarayıcıda bunu saklayacak başka yer yok.
+ 
+ ## Test
+ `python3 portal/test_izin.py [klasör]`; parçalar: `BOLUM=karar,depo,kapi,oyun,tcf,yerlesim-en,yerlesim-tr`. Köprü: `python3 portal/test_oyun_kopru.py`.
+diff --git a/portal/server/izin_ulke.py b/portal/server/izin_ulke.py
+index 822239e6..37d3a2a1 100644
+--- a/portal/server/izin_ulke.py
++++ b/portal/server/izin_ulke.py
+@@ -10,9 +10,9 @@ nginx file that turns a visitor's country into $izin_tel = ask / off. Runs as ro
+   durum      what is in use (changes nothing)
+ Every doubt means off: nobody is asked and nothing is recorded. The nginx file lists the days on which the database counts
+ as fresh, so the gate closes by itself after 60 days even if this script never runs again.
+-A reload that failed is remembered (reload-bekliyor) and tried again by the next run of any command.
++guncelle, kontrol, geri, kapat and ac take turns (one lock file). A reload that failed is remembered (reload-bekliyor) and tried again by the next run of any command.
+ Exit: 0 done, 1 something is wrong (the message says what, the gate is safe)."""
+-import datetime as dt, gzip, hashlib, io, ipaddress, os, random, re, subprocess, sys, tempfile, urllib.parse, urllib.request
++import contextlib, datetime as dt, fcntl, gzip, hashlib, io, ipaddress, os, random, re, subprocess, sys, tempfile, time, urllib.parse, urllib.request
+ from pathlib import Path
+ 
+ DIR = Path(os.environ.get("IZIN_DIR", "/var/lib/zepleron/izin"))
+@@ -20,6 +20,8 @@ CONF = Path(os.environ.get("IZIN_CONF", "/etc/nginx/conf.d/zepleron-izin.conf"))
+ URL = os.environ.get("IZIN_URL", "https://download.db-ip.com/free/dbip-country-lite-{}.mmdb.gz")
+ TEST = os.environ.get("IZIN_NGINX_T", "nginx -t").split()
+ RELOAD = os.environ.get("IZIN_RELOAD", "systemctl reload nginx").split()
++WAIT = float(os.environ.get("IZIN_KILIT_SN", "60"))        # how long a command waits for the one before it
++WAIT_START = 3                                             # onbaslat: nginx must not wait longer (KURULUM.md)
+ DAYS, MAX_GZ, MAX_DB = 60, 40_000_000, 120_000_000
+ NO_COUNTRY = "ZZ|XX|EU|AP|A1|A2|O1|T1"                      # codes that name no country
+ # Public addresses whose country has been the same for years (name servers, universities, RIPE).
+@@ -31,6 +33,10 @@ class Bad(Exception):
+     pass
+ 
+ 
++class Late(Exception):
++    """The files are right but nginx does not work with them yet; another database would not help."""
++
++
+ class Mmdb:
+     """Just enough of the MaxMind DB format 2.0 to read metadata and look an address up."""
+     MARK = b"\xab\xcd\xefMaxMind.com"
+@@ -152,6 +158,22 @@ map $remote_addr $izin_tel {
+ """
+ 
+ 
++@contextlib.contextmanager
++def lock(wait=None):
++    """One command at a time may change the nginx file, the databases and the marks. Released by the system if the holder dies."""
++    DIR.mkdir(parents=True, exist_ok=True)
++    fd = os.open(DIR / "kilit", os.O_CREAT | os.O_RDWR | os.O_NOFOLLOW, 0o600); end = time.monotonic() + (WAIT if wait is None else wait)
++    try:
++        while True:
++            try: fcntl.flock(fd, fcntl.LOCK_EX | fcntl.LOCK_NB); break
++            except BlockingIOError:
++                if time.monotonic() > end: raise Bad("another run holds the lock, nothing done")
++                time.sleep(0.1)
++        yield
++    finally:
++        os.close(fd)
++
++
+ def put(path, data):
+     """Atomic write (a reader sees the old or the new file, never half of one)."""
+     path.parent.mkdir(parents=True, exist_ok=True)
+@@ -166,7 +188,7 @@ def put(path, data):
+ 
+ def run(cmd):
+     """Error text of a command, "" if it worked."""
+-    try: r = subprocess.run(cmd, capture_output=True, text=True)
++    try: r = subprocess.run(cmd, capture_output=True, text=True, errors="replace")
+     except OSError as e: return str(e)
+     return "" if r.returncode == 0 else r.stderr.strip()[-300:] or f"exit {r.returncode}"
+ 
+@@ -186,13 +208,16 @@ def apply(text, force=False):
+     put(waiting(), b"")
+     put(CONF, text.encode())
+     err = run(TEST)
++    mine = lambda: CONF.exists() and CONF.read_bytes() == text.encode()        # no: nginx was starting and onbaslat closed the gate
+     if err:
+-        CONF.unlink() if old is None else put(CONF, old)
++        if mine(): CONF.unlink() if old is None else put(CONF, old)
+         if not late and not force: waiting().unlink()          # nothing changed for nginx
+         raise Bad("nginx -t failed, old file is back: " + err)
+     err = run(RELOAD)
+     if err:
+-        raise Bad("nginx reload failed, NOT in effect yet; the next run tries again: " + err)
++        raise Late("nginx reload failed, NOT in effect yet; the next run tries again: " + err)
++    if not mine():
++        raise Late("nginx was starting meanwhile and the gate was closed; the next run tries again")
+     waiting().unlink()
+ 
+ 
+@@ -201,7 +226,7 @@ def files():
+ 
+ 
+ def current():
+-    m = re.search(r"^geoip2 (\S+) \{", CONF.read_text(), re.M) if CONF.exists() else None
++    m = re.search(r"^geoip2 (\S+) \{", CONF.read_bytes().decode(errors="replace"), re.M) if CONF.exists() else None
+     return Path(m.group(1)) if m else None
+ 
+ 
+@@ -211,15 +236,15 @@ def month(p):
+ 
+ def skipped():
+     f = DIR / "atla"
+-    return f.read_text().split() if f.exists() else []
++    return f.read_bytes().decode(errors="replace").split() if f.exists() else []
+ 
+ 
+ def load(p):
+     """Build day of an installed file; Bad if it is gone, changed on disk, damaged or old."""
+     try:
+         data = p.read_bytes(); sha = p.with_suffix(".sha256").read_text().strip()
+-    except OSError:
+-        raise Bad(f"{p.name}: missing")
++    except (OSError, ValueError):
++        raise Bad(f"{p.name}: missing or unreadable")
+     if hashlib.sha256(data).hexdigest() != sha:
+         raise Bad(f"{p.name}: changed on disk")
+     return examine(data)
+@@ -247,20 +272,26 @@ def kontrol():
+ 
+ 
+ def onbaslat():
+-    """Never raises for a bad database: whatever is wrong, nginx gets a file it can start with."""
+-    p = current()
++    """Whatever is wrong, nginx gets a file it can start with. A run that holds the lock may itself be waiting for this very start
++    (systemctl reload queues behind a restart), so after WAIT_START seconds the gate is closed without the lock."""
+     try:
+-        if (DIR / "kapali").exists(): raise Bad("closed by hand (kapat)")
+-        if p is None: raise Bad("no database in use")
+-        if CONF.read_text() != conf_on(p, load(p)): raise Bad(f"{CONF.name} is not what this script writes")
+-        err = run(TEST)                                        # the module gone or not matching nginx, too
+-        if err: raise Bad("nginx -t failed: " + err)
++        with lock(WAIT_START): p = checked()
+     except Exception as e:
+-        if not CONF.exists() or CONF.read_bytes() != CONF_OFF.encode(): put(CONF, CONF_OFF.encode())
+-        print(f"before start: {e}: off"); return
++        put(CONF, CONF_OFF.encode()); print(f"before start: {type(e).__name__}: {e}: off"); return
+     print(f"before start: {p.name} is good")
+ 
+ 
++def checked():
++    """The database in use, if nginx can start with it exactly as the files are now."""
++    p = current()
++    if (DIR / "kapali").exists(): raise Bad("closed by hand (kapat)")
++    if p is None: raise Bad("no database in use")
++    if CONF.read_bytes() != conf_on(p, load(p)).encode(): raise Bad(f"{CONF.name} is not what this script writes")
++    err = run(TEST)                                            # the module gone or not matching nginx, too
++    if err: raise Bad("nginx -t failed: " + err)
++    return p
++
++
+ def fetch(ym):
+     url = URL.format(ym); https = url.startswith("https://")
+     with urllib.request.urlopen(urllib.request.Request(url, headers={"User-Agent": "Mozilla/5.0"}), timeout=60) as r:
+@@ -277,27 +308,36 @@ def fetch(ym):
+ 
+ def guncelle():
+     t = today(); last = t.replace(day=1) - dt.timedelta(1); err = ""
+-    new = False
+     for ym in (f"{t:%Y-%m}", f"{last:%Y-%m}"):
+         p = DIR / f"dbip-{ym}.mmdb"
+-        if ym in skipped() or (DIR / "kapali").exists():
+-            continue
+-        try:
+-            load(p); break                                     # already here and good
+-        except Bad:
+-            pass
++        with lock():
++            if take(p): return
+         try:
+-            data = fetch(ym); examine(data)
+-            put(waiting(), b""); put(p, data); put(p.with_suffix(".sha256"), hashlib.sha256(data).hexdigest().encode()); new = True; break
++            data = b"" if closed(ym) else fetch(ym)            # without the lock: "kapat" never waits for a download
++            if data: examine(data)
+         except (OSError, EOFError, Bad) as e:                  # OSError covers URL and gzip errors
+-            err = err or f"{ym}: {e}"; print(f"{ym}: {e}", file=sys.stderr)
+-    else:
+-        kontrol()
+-        if err: raise Bad("no new database: " + err)
+-        return
+-    use(p, new)
++            err = err or f"{ym}: {e}"; print(f"{ym}: {e}", file=sys.stderr); continue
++        with lock():
++            if take(p, data): return
++    with lock(): kontrol()
++    if err: raise Bad("no new database: " + err)
++
++
++def closed(ym):
++    return ym in skipped() or (DIR / "kapali").exists()
++
++
++def take(p, data=b""):
++    """Lock held. Use this month's file if it is here and good, or write the downloaded one first. False: not possible."""
++    if closed(month(p)): return False                          # maybe since the download began
++    try: load(p); data = b""
++    except Bad:
++        if not data: return False
++        put(waiting(), b""); put(p, data); put(p.with_suffix(".sha256"), hashlib.sha256(data).hexdigest().encode())
++    use(p, bool(data))
+     for old in files()[2:]:                                    # keep the one before, for "geri"
+         old.unlink(); old.with_suffix(".sha256").unlink(missing_ok=True)
++    return True
+ 
+ 
+ def geri():
+@@ -312,7 +352,9 @@ def geri():
+ 
+ 
+ def kapat():
+-    put(DIR / "kapali", b""); apply(CONF_OFF); print("off")
++    put(DIR / "kapali", b"")                                   # before the lock: a run in progress already sees it
++    with lock(): put(DIR / "kapali", b""); apply(CONF_OFF)
++    print("off")
+ 
+ 
+ def ac():
+@@ -332,6 +374,7 @@ if __name__ == "__main__":
+     if len(sys.argv) != 2 or sys.argv[1] not in cmds:
+         sys.exit(__doc__)
+     try:
+-        cmds[sys.argv[1]]()
+-    except (Bad, OSError) as e:
++        with lock() if sys.argv[1] in ("kontrol", "geri", "ac") else contextlib.nullcontext():      # the others lock for themselves
++            cmds[sys.argv[1]]()
++    except (Bad, Late, OSError) as e:
+         print(f"izin_ulke: {e}", file=sys.stderr); sys.exit(1)
+diff --git a/portal/server/nginx-izin-onbaslat.conf b/portal/server/nginx-izin-onbaslat.conf
+index 99f7c8d0..e73a61ff 100644
+--- a/portal/server/nginx-izin-onbaslat.conf
++++ b/portal/server/nginx-izin-onbaslat.conf
+@@ -2,7 +2,8 @@
+ # starts, so a deleted or damaged country database closes the gate instead of keeping the whole site down.
+ # The empty line clears the package's own ExecStartPre (nginx -t), which would fail first; it is repeated after ours: compare it
+ # with "systemctl cat nginx" when installing. The "-" lets nginx start even if the script itself cannot run.
++# The script is root's own copy, never the one in /var/www (www-data can write there and this runs as root).
+ [Service]
+ ExecStartPre=
+-ExecStartPre=-/usr/bin/python3 -I /var/www/zepleron/portal/server/izin_ulke.py onbaslat
++ExecStartPre=-/usr/bin/python3 -I /usr/local/lib/zepleron/izin_ulke.py onbaslat
+ ExecStartPre=/usr/sbin/nginx -t -q -g 'daemon on; master_process on;'
+diff --git a/portal/server/test_izin_ulke.py b/portal/server/test_izin_ulke.py
+index 7f3ada5c..2aed2816 100644
+--- a/portal/server/test_izin_ulke.py
++++ b/portal/server/test_izin_ulke.py
+@@ -2,7 +2,7 @@
+ """Country gate test: izin_ulke.py (download, checks, freshness, going back) and the nginx answer.
+ usage: python3 portal/server/test_izin_ulke.py [REAL.mmdb]     IZIN_NGINX_GEOIP2=/path/to/nginx (with the geoip2 module): also the restart test. No network; a small made-up database, plus a real one if given.
+ nginx part: the generated file on a real local nginx, with a header standing in for the geoip2 lookup (module not needed)."""
+-import datetime as dt, gzip, http.client, http.server, ipaddress, os, re, shutil, socket, struct, subprocess, sys, tempfile, threading, time
++import datetime as dt, fcntl, gzip, http.client, http.server, ipaddress, os, re, shutil, socket, struct, subprocess, sys, tempfile, threading, time
+ from pathlib import Path
+ HERE = Path(__file__).resolve().parent; sys.path.insert(0, str(HERE)); import izin_ulke as z
+ sonuc = []
+@@ -58,18 +58,19 @@ if len(sys.argv) > 1:
+     del os.environ["IZIN_BUGUN"]; r = z.examine(Path(sys.argv[1]).read_bytes()); ok(f"gerçek DB-IP dosyası ({r}) kabul", True); os.environ["IZIN_BUGUN"] = str(T)
+ 
+ # ---- the commands, with a local "DB-IP" and stand-ins for nginx -t / reload ----
+-w = Path(tempfile.mkdtemp(prefix="izin-ulke-")); web = {}; istek = []
++w = Path(tempfile.mkdtemp(prefix="izin-ulke-")); web = {}; istek = []; yavas = [0]
+ class Q(http.server.BaseHTTPRequestHandler):
+     def log_message(self, *a): pass
+     def do_GET(self):
+-        istek.append(self.path); b = web.get(self.path); self.send_response(200 if b is not None else 404); self.end_headers(); self.wfile.write(b or b"yok")
++        istek.append(self.path); b = web.get(self.path); time.sleep(yavas[0]); self.send_response(200 if b is not None else 404); self.end_headers(); self.wfile.write(b or b"yok")
+ srv = http.server.ThreadingHTTPServer(("127.0.0.1", 0), Q); threading.Thread(target=srv.serve_forever, daemon=True).start()
+ conf, d = w / "nginx/zepleron-izin.conf", w / "veri"
+ (w / "t.sh").write_text(f'[ -e {w}/bozuk ] && {{ echo "emerg: x" >&2; exit 1; }}; f=$(sed -n "s/^geoip2 \\([^ ]*\\) .*/\\1/p" {conf}); [ -z "$f" ] || [ -r "$f" ]')
+-(w / "r.sh").write_text(f"[ -e {w}/reload-bozuk ] && exit 1; echo x >> {w}/reload")
+-def run(cmd, gun=T):
+-    r = subprocess.run([sys.executable, "-I", str(HERE / "izin_ulke.py"), cmd], capture_output=True, text=True, env={**os.environ, "IZIN_DIR": str(d), "IZIN_CONF": str(conf), "IZIN_BUGUN": str(gun),
+-        "IZIN_URL": f"http://127.0.0.1:{srv.server_address[1]}/{{}}", "IZIN_NGINX_T": f"sh {w}/t.sh", "IZIN_RELOAD": f"sh {w}/r.sh"})
++(w / "r.sh").write_text(f"if [ -e {w}/uzun ]; then rm {w}/uzun; touch {w}/icerde; sleep 1.5; echo x >> {w}/reload; exit 0; fi; [ -e {w}/reload-bozuk ] && exit 1; echo x >> {w}/reload")
++def run(cmd, gun=T, bekle=True, **ek):
++    r = (subprocess.run if bekle else subprocess.Popen)([sys.executable, "-I", str(HERE / "izin_ulke.py"), cmd], stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True, env={**os.environ, "IZIN_DIR": str(d), "IZIN_CONF": str(conf), "IZIN_BUGUN": str(gun),
++        "IZIN_URL": f"http://127.0.0.1:{srv.server_address[1]}/{{}}", "IZIN_NGINX_T": f"sh {w}/t.sh", "IZIN_RELOAD": f"sh {w}/r.sh", **ek})
++    if not bekle: return r
+     return r.returncode, r.stdout + r.stderr
+ yuk = lambda: len((w / "reload").read_text().split()) if (w / "reload").exists() else 0
+ db = lambda: (re.findall(r"^geoip2 \S*/(\S+) \{", conf.read_text(), re.M) or ["off"])[0]
+@@ -102,6 +103,36 @@ try:
+     B.touch(); r = run("ac", J); B.unlink(); r2 = run("kontrol", J); ok("ac, reload başarısız: çıkış 1; kontrol tamamlar", r[0] == 1 and r2[0] == 0 and yuk() == n + 1 and db() == "dbip-2027-01.mmdb", [r, r2])
+     f.write_bytes(b"x"); B.touch(); n = yuk(); r = run("guncelle", J); B.unlink(); r2 = run("guncelle", J); ok("aynı adla yenilenen veritabanı, reload başarısız: sonraki koşu yükler", r[0] == 1 and r2[0] == 0 and yuk() == n + 1, [r, r2])
+     B.touch(); run("kapat", J); (w / "bozuk").touch(); r = run("kontrol", J); a = bek.exists(); (w / "bozuk").unlink(); B.unlink(); r2 = run("ac", J); ok("bekleyen reload varken nginx -t de kalırsa işaret silinmez", r[0] == 1 and a and r2[0] == 0 and not bek.exists(), [r, r2])
++    # two runs at once: one waits for the other
++    def bekle_(f_, sn=8):
++        t = time.time() + sn
++        while not f_() and time.time() < t: time.sleep(0.03)
++        return f_()
++    def bitir(p): o = p.communicate(timeout=30); return p.returncode, o[0] + o[1]
++    icerde = w / "icerde"
++    run("kapat", J); (w / "uzun").touch(); a = run("ac", J, False); bekle_(icerde.exists); B.touch(); k_ = run("kapat", J, False); r2, r = bitir(k_), bitir(a); icerde.unlink()
++    ok("iç içe (denetim 2): ac'ın reload'u sürerken kapat, kapat'ın reload'u başarısız: işaret silinmez", r[0] == 0 and r2[0] == 1 and bek.exists() and db() == "off" and (d / "kapali").exists(), [r, r2])
++    B.unlink(); n = yuk(); r = run("kontrol", J); ok("sonraki koşu kapatmayı yürürlüğe koyar", r[0] == 0 and yuk() == n + 1 and not bek.exists() and db() == "off", r)
++    p2 = d / "dbip-2027-01.mmdb"; run("ac", J); p2.unlink(); yavas[0] = 1.5; istek.clear(); a = run("guncelle", J, False); bekle_(lambda: istek); t0 = time.time(); r2 = run("kapat", J); sure = time.time() - t0; r = bitir(a); yavas[0] = 0
++    ok("indirme sürerken kapat beklemez ve kazanır", r2[0] == 0 and sure < 1.4 and db() == "off" and not bek.exists() and "in use" not in r[1], [sure, r2, r])
++    run("ac", J); run("guncelle", J); ok("(yeniden açık)", db() == "dbip-2027-01.mmdb")
++    kf = os.open(d / "kilit", os.O_RDWR); fcntl.flock(kf, fcntl.LOCK_EX)
++    try:
++        ok("kilit dosyasını yalnız sahibi açabilir", (d / "kilit").stat().st_mode & 0o777 == 0o600)
++        eski = conf.read_text(); r = run("kontrol", J, IZIN_KILIT_SN="0.5"); ok("kilit doluyken komut: süre dolunca çıkış 1, hiçbir şey değişmez", r[0] == 1 and "lock" in r[1] and conf.read_text() == eski, r)
++        t0 = time.time(); r = run("onbaslat", J); sure = time.time() - t0; ok("kilit doluyken onbaslat: 5 sn içinde biter, off", r[0] == 0 and sure < 5 and db() == "off", [sure, r])
++        r = run("kapat", J, IZIN_KILIT_SN="0.5"); a = (d / "kapali").exists()
++    finally: os.close(kf)
++    r2 = run("kontrol", J); ok("kilidi alamayan kapat: çıkış 1, isteği kalır, sonraki koşu uygular", r[0] == 1 and a and r2[0] == 0 and "closed by hand" in r2[1], [r, r2])
++    # systemctl reload queued behind a restart: the reload does not come back before onbaslat has finished
++    (w / "k.sh").write_text(f"cd /; exec {sys.executable} -I {HERE}/izin_ulke.py onbaslat"); t0 = time.time(); r = run("ac", J, IZIN_RELOAD=f"sh {w}/k.sh"); sure = time.time() - t0
++    ok("reload yeniden başlatmanın arkasında bekliyor: kilitlenme yok, kapı off, çıkış 1, işaret kalır", r[0] == 1 and sure < 8 and db() == "off" and bek.exists() and "in use" not in r[1], [sure, r])
++    r = run("kontrol", J); ok("sonraki koşu yeniden açar", r[0] == 0 and db() == "dbip-2027-01.mmdb" and not bek.exists(), r)
++    conf.write_bytes(b"# \xff\xfe\n" + conf.read_bytes()); r = run("kontrol", J); ok("geçersiz UTF-8 yapılandırma: kontrol onarır", r[0] == 0 and b"\xff" not in conf.read_bytes(), r)
++    (d / "atla").write_bytes(b"\xff"); p2.with_suffix(".sha256").write_bytes(b"\xff\xfe"); r = run("kontrol", J); ok("geçersiz UTF-8 özet dosyası: off", r[0] == 1 and db() == "off", r); (d / "atla").unlink(); run("guncelle", J)
++    birim = {x: (HERE / x).read_text() for x in ("nginx-izin-onbaslat.conf", "zepleron-izin-ulke.service")}
++    ok("birimler betiği root'un kopyasından çalıştırır, depodan hiçbir şey", all("/usr/local/lib/zepleron/izin_ulke.py" in x and not re.search(r"^[^#]*=.*/var/www", x, re.M) for x in birim.values()) and "/var/www" not in (HERE / "izin_ulke.py").read_text())
++    eski = conf.read_bytes(); (w / "t2.sh").write_text("printf 'emerg \\377\\376' >&2; exit 1"); r = run("kapat", J, IZIN_NGINX_T=f"sh {w}/t2.sh"); ok("nginx -t UTF-8 olmayan hata yazarsa da eski dosya geri gelir, çıkış 1", r[0] == 1 and "old file is back" in r[1] and conf.read_bytes() == eski and not bek.exists(), r); run("ac", J)
+     ok("yarım dosya kalmadı", not list(w.rglob(".yeni-*")))
+ 
+     # ---- nginx ----
+@@ -156,7 +187,7 @@ try:
+             def al(p, ip):
+                 c = http.client.HTTPConnection("127.0.0.1", port, timeout=5); c.request("GET", p, headers={"X-Ip": ip}); return c.getresponse().read().decode()
+             def basla(denetim=True):
+-                o = on() if denetim else None; t = subprocess.run(cmd + ["-t"], capture_output=True, text=True); q = subprocess.run(cmd, capture_output=True, text=True) if t.returncode == 0 else t; time.sleep(0.4)
++                o = on() if denetim else None; t = subprocess.run(cmd + ["-t"], capture_output=True, text=True, errors="replace"); q = subprocess.run(cmd, capture_output=True, text=True, errors="replace") if t.returncode == 0 else t; time.sleep(0.4)
+                 if q.returncode: return False, "", q.stderr[-600:]
+                 try: return True, [al("/index.html", "8.8.8.8"), al("/api/izin", "8.8.8.8"), al("/api/izin", "78.160.0.1")], o and o.stdout
+                 finally: subprocess.run(cmd + ["-s", "stop"]); time.sleep(0.3)
+@@ -173,6 +204,8 @@ try:
+             kur(); m.write_bytes(veri[:900] + bytes([veri[900] ^ 255]) + veri[901:]); r = basla(); ok("tek baytı bozuk: site açık, kapı off", r[0] and r[1] == ["site", O, O], r)
+             kur(); bc.unlink(); r = basla(); ok("nginx dosyası silinmiş: site açık, kapı off", r[0] and r[1] == ["site", O, O], r)
+             kur(); bc.write_text(bc.read_text()[:400]); r = basla(); ok("nginx dosyası yarım: site açık, kapı off", r[0] and r[1] == ["site", O, O], r)
++            kur(); bc.write_bytes(b"\xff\xfe\x00\n" + bc.read_bytes()); r = basla(False); r2 = basla(); ok("geçersiz UTF-8 nginx dosyası: denetimsiz açılmaz, denetimle site açık, kapı off", not r[0] and r2[0] and r2[1] == ["site", O, O], [r, r2])
++            kur(); kf = os.open(bd / "kilit", os.O_CREAT | os.O_RDWR); fcntl.flock(kf, fcntl.LOCK_EX); m.unlink(); r = basla(); os.close(kf); ok("başka koşu kilidi tutarken, silinmiş veritabanıyla: site açık, kapı off", r[0] and r[1] == ["site", O, O], r)
+             kur(); (bd / "kapali").touch(); r = basla(); ok("elle kapatılmış: yeniden başlatma açmaz", r[0] and r[1] == ["site", O, O], r)
+             kur(); ok("onbaslat reload istemez, bekleyen işaret bırakmaz", on().returncode == 0 and not (bd / "reload-bekliyor").exists())
+             ok("birim eki: paketin satırı temizlenir, önce onbaslat, sonra nginx -t", [x for x in (HERE / "nginx-izin-onbaslat.conf").read_text().splitlines() if x.startswith("ExecStartPre")][0] == "ExecStartPre=" and (HERE / "nginx-izin-onbaslat.conf").read_text().index("izin_ulke.py onbaslat") < (HERE / "nginx-izin-onbaslat.conf").read_text().index("nginx -t -q"))
+diff --git a/portal/server/zepleron-izin-ulke.service b/portal/server/zepleron-izin-ulke.service
+index 04feb87a..3cf2b242 100644
+--- a/portal/server/zepleron-izin-ulke.service
++++ b/portal/server/zepleron-izin-ulke.service
+@@ -1,5 +1,6 @@
+ # Country database of the consent gate: download once a month, check every day (izin_ulke.py; docs/izin-ulke/KURULUM.md).
+ # Root on purpose: it writes nginx's file, runs "nginx -t" and reloads nginx.
++# So the script is root's own copy, never the one in /var/www (www-data can write there); autopull does not update it.
+ [Unit]
+ Description=Zepleron consent gate: country database
+ After=network-online.target nginx.service
+@@ -7,7 +8,7 @@ Wants=network-online.target
+ 
+ [Service]
+ Type=oneshot
+-ExecStart=/usr/bin/python3 -I /var/www/zepleron/portal/server/izin_ulke.py guncelle
++ExecStart=/usr/bin/python3 -I /usr/local/lib/zepleron/izin_ulke.py guncelle
+ TimeoutStartSec=5min
+ MemoryMax=256M
+ NoNewPrivileges=yes
+diff --git a/portal/test_izin.py b/portal/test_izin.py
+index 94879ca2..5c4a2204 100644
+--- a/portal/test_izin.py
++++ b/portal/test_izin.py
+@@ -191,7 +191,7 @@ try:
+         ayar(js=GPC); git("/en/"); time.sleep(0.3); ok("GPC: denied, soru yok", ev(TEL) == "denied" and not ev(VIS) and ev(BTN))
+         alt(); ok("GPC: alt bilgi nedenini söyler (D13), düğme yok, yanıt yazılmaz", ev(ELLE) and "Off because your browser sends GPC" in ev("document.querySelector('.izin').textContent") and ev("document.querySelectorAll('.izin__s').length") == 0 and ev("localStorage.getItem('zp.izin')") is None); shot("alt-bilgi-gpc"); ok("alt bilgi paneli tek başına bir satır, yanında öğe yok", ev("(()=>{const b=document.querySelector('.izin--elle').getBoundingClientRect();return b.width<=760&&![...document.querySelectorAll('.foot > *')].some(e=>{const q=e.getBoundingClientRect();return !e.classList.contains('izin--elle')&&q.width&&q.top<b.bottom-1&&q.bottom>b.top+1})})()")); alt(); ok("GPC: ikinci basış kapatır", not ev(ELLE))
+         ev("localStorage.setItem('zp.izin', JSON.stringify({v:1,tel:'granted',at:Date.now()}))"); git("/en/", temiz=False); ok("GPC: eski kabulü geçer", ev(TEL) == "denied")
+-        ayar(js="Object.defineProperty(window,'localStorage',{get(){throw new Error('kapali')}});"); git("/en/"); time.sleep(0.3); ok("depolama kapalı: soru yok, kayıt yok, hata yok", ev(TEL) == "pending" and not ev(VIS))
++        ayar(js="Object.defineProperty(window,'localStorage',{get(){throw new Error('kapali')}});"); git("/en/"); time.sleep(0.3); ok("depolama kapalı: soru yok, kayıt yok, hata yok", ev(TEL) == "off" and not ev(VIS))
+         ayar(); git("/en/"); until(VIS); bas("document.querySelector('.izin__a')"); time.sleep(0.2); until("document.readyState==='complete'"); ok("Ayrıntılar: hamle kaydı bölümüne gider ve onu gösterir", ev("location.pathname+location.hash") == "/en/privacy/#move-recording" and ev("(()=>{const r=document.getElementById('move-recording').getBoundingClientRect();return r.top>=0&&r.bottom<innerHeight})()"), ev("location.href")); shot("ayrintilar-bolum")
+         ayar(); git("/en/"); until(VIS); ev("document.querySelector('input[type=search], #q, input').focus()"); ok("yazarken şerit gizli", not ev(VIS), ev("document.activeElement.tagName"))
+ 
+@@ -226,10 +226,43 @@ try:
+         ev("window.__dolu=1"); alt(); bas(dugme(0)); time.sleep(0.2); until2(TEL + "==='denied'", 3); ev("window.__dolu=0"); git("/en/", temiz=False); ok("yazılamayan Hayır'dan sonraki sayfa: kabul geri gelmez", ev(TEL) == "pending")
+         ev2("(()=>{const k=new BroadcastChannel('zp.izin');k.postMessage({v:2,tel:'granted'});k.postMessage({v:1,tel:'evet'});k.postMessage(null)})()"); time.sleep(0.3); ok("tanınmayan kanal mesajı sayılmaz", ev(TEL) == "pending")
+         call("Target.closeTarget", targetId=t2)
+-        ayar(js=DOLU + "window.__dolu=1;" + "{const s=Storage.prototype.setItem;Storage.prototype.setItem=function(k,v){if(/^zp.izin/.test(k))throw new DOMException('dolu','QuotaExceededError');return s.call(this,k,v)}}")
+-        call("Runtime.evaluate", expression="0"); git("/en/", temiz=True); ok("depo dolu, yanıt yok: sorulmaz", ev(TEL) == "pending" and not ev(VIS) and not ev(BTN))
+-        ayar(); git("/en/"); ev(G1); ayar(js="{const s=Storage.prototype.setItem;Storage.prototype.setItem=function(k,v){if(/^zp.izin/.test(k))throw new DOMException('dolu','QuotaExceededError');return s.call(this,k,v)}}"); git("/en/", temiz=False)
+-        until(BTN); ok("depo sayfa açılırken dolu, eski kabul var: düğme durur", ev(TEL) == "granted" and ev(BTN)); alt(); bas(dugme(0)); time.sleep(0.1); ok("… ve geri alınabilir", ev(TEL) == "denied" and ev("localStorage.getItem('zp.izin')") is None)
++        # storage events and channel messages may arrive in any order: the time in the record / message decides, only "denied" counts from the channel
++        ayar(); git(OYUN); until(VIS); ev("(()=>{const f=document.createElement('iframe');f.id='sekme';f.src='/robots.txt';document.body.append(f)})()"); until("(()=>{const d=document.getElementById('sekme').contentDocument;return d&&d.readyState==='complete'&&d.URL.endsWith('robots.txt')})()")
++        ev("document.querySelector('[data-play]').click()"); until(f"!!document.querySelector('#frame iframe') && !!{W}.got && {W}.got.length>0", 20)
++        cs = lambda: [m["consent"]["tel"] for m in got() if m["type"] == "consent"]
++        yaz = lambda tel, once: (ev(f"document.getElementById('sekme').contentWindow.localStorage.setItem('zp.izin', JSON.stringify({{v:1,tel:'{tel}',at:Date.now()-{once}}}))"), time.sleep(0.25))
++        kanal = lambda tel, once: (ev(f"(()=>{{const k=new BroadcastChannel('zp.izin');k.postMessage({{v:1,tel:'{tel}',at:Date.now()-{once}}});setTimeout(()=>k.close(),200)}})()"), time.sleep(0.3))
++        kanal("granted", 0); ok("kanaldan gelen granted hiç sayılmaz", ev(TEL) == "pending" and cs() == [], cs())
++        yaz("granted", 60000); kanal("denied", 30000); ok("denied kanaldan, eski kabul depoda duruyor: denied", ev(TEL) == "denied" and cs() == ["granted", "denied"], cs())
++        ev("dispatchEvent(new StorageEvent('storage',{key:'zp.izin',newValue:localStorage.getItem('zp.izin')}))"); time.sleep(0.2); kanal("granted", 0); ok("sonra geç gelen eski depo olayı ve granted iletisi: denied kalır", ev(TEL) == "denied" and cs() == ["granted", "denied"], cs())
++        yaz("granted", 10000); ok("daha yeni saklanan kabul geçerli", ev(TEL) == "granted" and cs()[-1] == "granted", cs())
++        kanal("denied", 30000); ok("ters sıra: kabulden eski denied iletisi geç gelir, kabul kalır", ev(TEL) == "granted" and cs() == ["granted", "denied", "granted"], cs())
++        kanal("denied", 0); yaz("granted", 5000); ok("ters sıra: önce yeni denied, sonra eski kabulün deposu: denied kalır", ev(TEL) == "denied" and cs()[-1] == "denied", cs())
++        # nothing can be written or removed any more (audit 2, finding 1)
++        RED = "{const s=Storage.prototype.setItem,r=Storage.prototype.removeItem,h=(k)=>{if(/^zp.izin/.test(k)&&(window.__red||%s))throw new DOMException('red','QuotaExceededError')};Storage.prototype.setItem=function(k,v){h(k);return s.call(this,k,v)};Storage.prototype.removeItem=function(k){h(k);return r.call(this,k)}}"
++        ayar(); git("/en/"); ev(G1); ayar(js=RED % "false"); git(OYUN, temiz=False); until(TEL + "==='granted'")
++        ev("document.querySelector('[data-play]').click()"); until(f"!!document.querySelector('#frame iframe') && !!{W}.got && {W}.got.length>0", 20)
++        ev("window.__red=1"); alt(); bas(dugme(0)); time.sleep(0.3); ok("yazma ve silme reddedilirken Hayır: denied, oyuna da; eski kayıt duruyor", ev(TEL) == "denied" and cs() == ["denied"] and ev(KAYIT + ".tel") == "granted", [ev(TEL), cs()])
++        ayar(js=RED % "true"); git(OYUN, temiz=False); time.sleep(0.4); ok("… YENİ sayfa: kabul canlanmaz (off), soru ve düğme yok", ev(TEL) == "off" and not ev(VIS) and not ev(BTN), ev(TEL))
++        ev("document.querySelector('[data-play]').click()"); until(f"!!document.querySelector('#frame iframe') && !!{W}.got && {W}.got.length>0", 20); ok("… oyuna init.consent off", got()[0]["consent"] == {"tel": "off"}, got())
++        # full: writing fails, removing works (audit 3, finding 1)
++        ayar(); git("/en/"); ev(G1); ayar(js="{const s=Storage.prototype.setItem;Storage.prototype.setItem=function(k,v){if(/^zp.izin/.test(k))throw new DOMException('dolu','QuotaExceededError');return s.call(this,k,v)}}"); git("/en/", temiz=False); time.sleep(0.3)
++        ok("depo açılışta dolu, saklı kabul: off ve kayıt silindi", ev(TEL) == "off" and ev("localStorage.getItem('zp.izin')") is None and not ev(BTN)); ayar(); git("/en/", temiz=False); ok("… yer açılınca kabul canlanmaz, yeniden sorulur", until(VIS) and ev(TEL) == "pending", ev(TEL))
++        # the clock was set back after the accept, storage locked (audit 3, finding 2): the record looks newer than the "no"
++        for ad, ileri in (("1 saat", 36e5), ("2 gün", 1728e5)):
++            ayar(); git("/en/"); ev(f"localStorage.setItem('zp.izin', JSON.stringify({{v:1,tel:'granted',at:Date.now()+36e5}}))"); ayar(js=RED % "false"); git("/en/", temiz=False); until(TEL + "==='granted'")
++            t2 = call("Target.createTarget", url=ROOT + "/en/studio/")["targetId"]; sid = call("Target.attachToTarget", targetId=t2, flatten=True)["sessionId"]
++            for m, p in (("Emulation.setTimezoneOverride", {"timezoneId": "Europe/Berlin"}), ("Emulation.setUserAgentOverride", {"userAgent": "Mozilla/5.0 Chrome/140 test", "acceptLanguage": "en-US"})):
++                mid[0] += 1; ws.send(json.dumps({"id": mid[0], "sessionId": sid, "method": m, "params": p}))
++            ev2("location.reload()"); time.sleep(0.5); a = until2(TEL + "==='granted'"); call("Target.activateTarget", targetId=pg["id"]); time.sleep(0.2)
++            if ileri > 864e5: geri = "(()=>{const n=Date.now;Date.now=()=>n()-1728e5+36e5})()"; ev(geri); ev2(geri)      # the clock goes back 2 days: the record is out of range now, in range again later
++            ev("window.__red=1"); alt() if ev(BTN) else None; hazir = ev(ELLE) or ev(VIS); bas(dugme(0)); time.sleep(0.3)
++            if ileri > 864e5: duz = "(()=>{const n=Date.now;Date.now=()=>n()+1728e5-36e5})()"; ev(duz); ev2(duz)
++            olay = "dispatchEvent(new StorageEvent('storage',{key:'zp.izin',newValue:localStorage.getItem('zp.izin')}))"; ev(olay); ev2(olay); time.sleep(0.2)
++            ok(f"saat {ad} geri, depo kilitli, Hayır: iki sekmede de denied", a and hazir and ev(TEL) == "denied" and ev2(TEL) == "denied" and ev(KAYIT + ".tel") == "granted", [a, hazir, ev(TEL), ev2(TEL)])
++            don = "dispatchEvent(new PageTransitionEvent('pageshow',{persisted:true}))"; ev(don); ev2(don); time.sleep(0.5); ok(f"saat {ad} geri: bfcache dönüşünde de denied", ev(TEL) == "denied" and ev2(TEL) == "denied", [ev(TEL), ev2(TEL)])
++            call("Target.closeTarget", targetId=t2)
++        ayar(js=RED % "true"); git("/en/"); ok("depo yazılamıyor, yanıt yok: sorulmaz, off", ev(TEL) == "off" and not ev(VIS) and not ev(BTN))
+ 
+     if var("kapi"):
+         ayar(); GR = "localStorage.setItem('zp.izin', JSON.stringify({v:1,tel:'granted',at:Date.now()}))"
+diff --git a/site/assets/portal/izin.js b/site/assets/portal/izin.js
+index 6e2740ea..611321d6 100644
+--- a/site/assets/portal/izin.js
++++ b/site/assets/portal/izin.js
+@@ -8,8 +8,9 @@
+ // Google's message asks and its answer is read here, false → our strip, unknown → nobody asks and nothing is recorded.
+ // Never both. This file never defines __tcfapi or googlefc.
+ // Storage: localStorage zp.izin {v, tel: 'granted' | 'denied', at} (no id, never sent anywhere), asked again after MONTHS. A record
+-// of another version is not an answer. An answer that cannot be stored counts on this page before anything stored, the old
+-// record is removed, and the other open tabs hear it over a BroadcastChannel.
++// of another version is not an answer. Storage that cannot be written when the page opens: off, a stored "granted" does not count
++// (taking it back could not be kept) and is removed if that is still possible. An answer that cannot be stored later counts on this page before anything stored and the
++// old record is removed; only a "denied" is told to the other open tabs (BroadcastChannel), a "granted" reaches them through storage alone.
+ // window.zpIzin = {durum() → {tel}, dinle(f)}: oyun-kopru.js passes it to the game (init.consent, consent message).
+ (() => {
+   'use strict';
+@@ -28,15 +29,20 @@
+   };
+ 
+   // ---- the answer ----
+-  let mem = null;                          // newest answer that could not be stored (this page's or another tab's): goes before the stored one
++  let mem = null;                          // {tel, at, eski}: newest answer that could not be stored (this page's, or a "denied" from another tab); goes before the stored one. eski: time of the record it replaced (the clock may have been set back since)
+   const canStore = (() => { try { localStorage.setItem(KEY + '.t', '1'); localStorage.removeItem(KEY + '.t'); return true; } catch { return false; } })();
+-  const stored = () => {
+-    if (mem) return mem;
++  const disk = () => {                     // the stored record, null if it is not a valid answer
+     let r = null;
+     try { r = JSON.parse(localStorage.getItem(KEY)); } catch { /* damaged: not answered */ }
+     const age = Date.now() - r?.at;
+-    return r?.v === V && (r.tel === 'granted' || r.tel === 'denied') && age > -864e5 && age < KEEP ? r.tel : null;
++    return r?.v === V && (r.tel === 'granted' || r.tel === 'denied') && age > -864e5 && age < KEEP ? r : null;
+   };
++  const stored = () => { const r = mem || disk(); return r && (r === mem || canStore || r.tel === 'denied') ? r.tel : null; };
++  if (!canStore && disk()?.tel === 'granted') try { localStorage.removeItem(KEY); } catch { /* locked: it does not count while it is */ }     // full: or it would count again once there is room
++  const oldAt = () => { try { return Number(JSON.parse(localStorage.getItem(KEY))?.at) || 0; } catch { return 0; } };     // of any stored record, valid or not
++  const order = (m) => Math.max(m.at, m.eski || 0);
++  // Something may have changed in storage: the unstored answer stays only as a "denied" that no newer stored one follows.
++  const settle = () => { const r = disk(); if (mem && (mem.tel !== 'denied' || (r && r.at > order(mem)))) mem = null; };
+   // Türkiye until K13 closes (contract §2a): any one sign is enough. The game's own language is the game's part of the rule.
+   const turkey = () => {
+     let tz = '';
+@@ -48,9 +54,9 @@
+   let gate = '';                           // '' (no answer yet) · 'ask' · 'off'
+   let region = google ? '' : 'zp';         // who asks: 'zp' · 'google' · '' (not known yet)
+   let tcfTel = 'pending';                  // Google's answer
+-  const state = () => (turkey() ? 'off' : gpc() ? 'denied' : gate === 'off' ? 'off' : !gate ? 'pending' : region === 'zp' ? stored() || 'pending' : region === 'google' ? tcfTel : 'pending');
+-  // our strip may be used here; without storage nobody is asked, but an answer that counts can always be changed
+-  const ours = () => gate === 'ask' && region === 'zp' && (canStore || stored() !== null) && !turkey() && !gpc();
++  const state = () => (turkey() ? 'off' : gpc() ? 'denied' : gate === 'off' ? 'off' : !gate ? 'pending' : region === 'zp' ? stored() || (canStore ? 'pending' : 'off') : region === 'google' ? tcfTel : 'pending');
++  // our strip may be used here; without storage nobody is asked
++  const ours = () => gate === 'ask' && region === 'zp' && canStore && !turkey() && !gpc();
+   const told = () => region === 'zp' && !turkey() && gpc();                     // GPC = no: the footer button only says why (Uyum D13)
+ 
+   // ---- the strip ----
+@@ -59,15 +65,15 @@
+   const drop = () => { size?.disconnect(); box?.remove(); gap?.remove(); box = gap = size = null; };
+   const answer = (tel) => {
+     const byHand = box?.classList.contains('izin--elle');
+-    mem = tel;
++    mem = { tel, at: Date.now(), eski: Math.max(oldAt(), mem ? order(mem) : 0) };
+     try {
+-      const r = JSON.stringify({ v: V, tel, at: Date.now() });
++      const r = JSON.stringify({ v: V, tel, at: mem.at });
+       localStorage.setItem(KEY, r);
+       if (localStorage.getItem(KEY) === r) mem = null;        // stored: the other tabs get a storage event
+     } catch { /* full or closed */ }
+     if (mem) {
+       try { localStorage.removeItem(KEY); } catch { /* cannot be changed at all */ }     // or the old answer would be back on the next page
+-      tabs?.postMessage({ v: V, tel });
++      if (tel === 'denied') tabs?.postMessage({ v: V, ...mem });
+     }
+     drop(); refresh();
+     if (byHand) btn.focus();
+@@ -135,14 +141,20 @@
+     draw();
+   };
+   window.zpIzin = { durum: () => ({ tel: state() }), dinle: (f) => { subs.push(f); } };
+-  const elsewhere = (tel) => { mem = tel; if (box?.classList.contains('izin--elle')) drop(); refresh(); };
+-  addEventListener('storage', (e) => {     // answered or cleared in another tab; removed = that tab could not store its answer, a "no" heard from it stays
+-    if (e.key === KEY || e.key === null) elsewhere(e.key && e.newValue === null && mem === 'denied' ? mem : null);
++  const elsewhere = () => { if (box?.classList.contains('izin--elle')) drop(); refresh(); };
++  addEventListener('storage', (e) => {     // answered or cleared in another tab: what counts is in storage now, not in the event (events can be late)
++    if (e.key === null) mem = null; else if (e.key === KEY) settle(); else return;
++    elsewhere();
+   });
+   const tabs = window.BroadcastChannel ? new BroadcastChannel(KEY) : null;
+-  tabs?.addEventListener('message', ({ data: d }) => { if (d?.v === V && (d.tel === 'granted' || d.tel === 'denied')) elsewhere(d.tel); });
++  tabs?.addEventListener('message', ({ data: d }) => {      // only ever closes; one that is older than the stored answer came late
++    if (d?.v !== V || d.tel !== 'denied') return;
++    const m = { tel: 'denied', at: Math.min(Number(d.at) || Date.now(), Date.now()), eski: Number(d.eski) || 0 };
++    if (mem?.tel === 'denied' && order(mem) >= order(m)) return;
++    mem = m; settle(); elsewhere();
++  });
+   addEventListener('languagechange', refresh);
+-  addEventListener('pageshow', (e) => { if (e.persisted) { asked = false; gate = ''; if (mem === 'granted') mem = null; refresh(); } });      // back from the page cache: maybe another network
++  addEventListener('pageshow', (e) => { if (e.persisted) { asked = false; gate = ''; settle(); refresh(); } });      // back from the page cache: maybe another network
+   if (!loaded) addEventListener('load', () => { loaded = true; draw(); }, { once: true });      // drawn after load: not in the LCP
+   refresh();
+ 

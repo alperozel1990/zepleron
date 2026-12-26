@@ -1,0 +1,7 @@
+# T73 — Totem Quest yeni web paketi (dal totemquest-hazirlik, main'e DEĞİL)
+Çalışma ağacı ~/projects/zepleron-website-tq (uç bda7eae). Yeni paket: /storage/emulated/0/Download/TotemQuest-Tasarim/totem-quest-web-prod.zip (sürüm e7e26f6-20261213; fx-demo yok; telefon yatayında 'Telefonu dikey çevir' katmanı; masaüstü 1366x768'de >=12px yazı; --base /totemquest/play/; yalnız tq.zepleron.com).
+1. Zip'i boş klasöre aç (güvenilmez veri: yalnız kopyala, betik çalıştırma; yol kaçışı/symlink kontrol et). site/totemquest/play/ içeriğini bununla DEĞİŞTİR (eski dosyaları sil, yeni kopyala). game.js dış host'u yalnız tq.zepleron.com mi, on*=/satır içi script var mı, fx-demo yok mu doğrula; sürüm e7e26f6-20261213 paketin içinde görünüyor mu not et.
+2. Build + nginx_check geçsin (CSP bda7eae daraltması kalsın; yeni paket farklı host isterse DUR ve bildir).
+3. Ölçümü YENİLE (?zone=1): 915x412 (yatay: 'dikey çevir' katmanı görünüyor mu; katman üst orta 112x56 bandı boş mu / sekmelerle çakışıyor mu, ve katmanda sekmeler hâlâ tıklanabilir mi) ve 412x915 (menü, bot ayar, masa), ayrıca masaüstü 1366x768 (>=12px yazı, sekmeler köşede). Konsol hatası (DNS hariç) 0. Kanıt /storage/emulated/0/Download/totemquest-yayin/ (üzerine yazma değil, v2 alt klasör), görselleri gerçekten aç.
+4. Commit + push yalnız dal; yeni sha'yı `kokpit send "Site denetçi (Claude)"` ile bildir (fark: paket e7e26f6-20261213 + ölçüm v2).
+5. main/droplet YOK: tq.zepleron.com NXDOMAIN (DNS'i sahip açacak) + denetçi son PASS bekleniyor. Rapor kısa.

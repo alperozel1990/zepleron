@@ -1,0 +1,4 @@
+#!/data/data/com.termux/files/usr/bin/bash
+cd ~/projects/.zw-rev-exit
+aiteam review --diff-file ~/projects/zepleron/.argon/exit2.diff --author claude --mate codex --focus "Dosya değiştirme. Sözleşme: ~/projects/zepleron/docs/portal-oyun-mesaj-sozlesmesi.md. Portal sayfası ile aynı kökenli oyun iframe'i arasında postMessage köprüsü (site/assets/portal/oyun-kopru.js, ziyaret.js, portal/build.py). portal.js ve cikis.js ile birlikte oku. Fark 9490e71..19f68660. Önceki iki bulgu kapandı mı: (A) game_exit ile phone_tabs:false birlikte build hatası veriyor mu; (B) aynı belgeden tekrarlanan ready pause durumunu koruyor, yenilenen belge pause mesajını bir kez alıyor mu. Yeni gerileme var mı. Kısa bulgu listesi, son satır VERDICT. Türkçe." > ~/projects/zepleron/.argon/codex-exit2.txt 2>&1
+echo "rc=$?" >> ~/projects/zepleron/.argon/codex-exit2.txt
