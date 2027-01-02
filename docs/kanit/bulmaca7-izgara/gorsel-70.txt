@@ -1,0 +1,25 @@
+7 tr 360 8ms bek0 kirpik[] | 177ms TEMIZ
+7 tr 412 8ms bek0 kirpik[] | 180ms TEMIZ
+7 tr 768 8ms bek0 kirpik[] | 165ms TEMIZ
+7 tr 1180 8ms bek0 kirpik[] | 166ms TEMIZ
+7 tr 1366 4ms bek0 kirpik[] | 167ms TEMIZ
+7 tr 1920 11ms bek0 kirpik[] | 166ms TEMIZ
+7 en 360 5ms bek0 kirpik[] | 164ms TEMIZ
+7 en 412 8ms bek0 kirpik[] | 169ms TEMIZ
+7 en 768 6ms bek0 kirpik[] | 163ms TEMIZ
+7 en 1180 2ms bek0 kirpik[] | 158ms TEMIZ
+7 en 1366 5ms bek0 kirpik[] | 163ms TEMIZ
+7 en 1920 4ms bek0 kirpik[] | 159ms TEMIZ
+0 tr 360 3ms bek0 kirpik[] | 159ms TEMIZ
+0 tr 412 8ms bek0 kirpik[] | 161ms TEMIZ
+0 tr 768 10ms bek0 kirpik[] | 166ms TEMIZ
+0 tr 1180 4ms bek0 kirpik[] | 162ms TEMIZ
+0 tr 1366 3ms bek0 kirpik[] | 160ms TEMIZ
+0 tr 1920 18ms bek0 kirpik[] | 174ms TEMIZ
+0 en 360 6ms bek0 kirpik[] | 162ms TEMIZ
+0 en 412 8ms bek0 kirpik[] | 163ms TEMIZ
+0 en 768 4ms bek0 kirpik[] | 163ms TEMIZ
+0 en 1180 6ms bek0 kirpik[] | 167ms TEMIZ
+0 en 1366 7ms bek0 kirpik[] | 169ms TEMIZ
+0 en 1920 4ms bek6 kirpik[] | 160ms TEMIZ
+BITTI

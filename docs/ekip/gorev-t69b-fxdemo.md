@@ -1,0 +1,3 @@
+# T69b — küçük: paketten fx-demo çıkar (dal totemquest-hazirlik, main'e DEĞİL)
+Çalışma ağacı ~/projects/zepleron-website-tq. site/totemquest/play/fx-demo.html ve fx-demo.js dosyalarını sil (başka yerde referans varsa grep'le; yoksa yalnız sil). Build + nginx_check geçsin, commit + push yalnız dal, yeni sha'yı site denetçiye `kokpit send "Site denetçi (Claude)"` ile bildir (önceki denetim istemi 5e0a11d içindi; fark yalnız bu iki dosyanın silinmesi).
+Not: Oyun masası yatayda 'dikey çevir' katmanıyla yeni paket verebilir; gelirse paketi yine site/totemquest/play/ altına koyarsın (fx-demo hariç). main/droplet: DNS (tq.zepleron.com) çözülene ve denetçi PASS gelene kadar YOK. Rapor kısa.

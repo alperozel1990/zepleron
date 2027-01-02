@@ -1,0 +1,4 @@
+#!/data/data/com.termux/files/usr/bin/bash
+cd ~/projects/.zw-rev-ust
+aiteam review --diff-file ~/projects/zepleron/.argon/ust.diff --author claude --mate codex --focus "Dosya değiştirme. Dar inceleme: site üst çubuğu 320-479 px'te taşıyordu; düzeltme 480 px altında 'Profilim/My profile' bağlantısını çubukta gizleyip hesap panelinin ilk kartına taşıyor (misafirde de görünür). Kontrol: her genişlikte profile giden erişilebilir bir yol var mı (JS kapalı/yavaşken dahil), klavye ve ekran okuyucu, tek anlamlı aria, çift bağlantı, girişli ve misafir panel, TR/EN; dokunma hedefi; masaüstü davranışı aynı mı; üretilmiş diğer sayfalarda beklenmeyen fark. Kısa bulgu listesi, son satır VERDICT. Türkçe." > ~/projects/zepleron/.argon/codex-ust.txt 2>&1
+echo "rc=$?" >> ~/projects/zepleron/.argon/codex-ust.txt

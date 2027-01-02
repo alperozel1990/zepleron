@@ -1,0 +1,134 @@
+diff --git a/portal/build.py b/portal/build.py
+index 1d51f8cd..1a0b3535 100644
+--- a/portal/build.py
++++ b/portal/build.py
+@@ -1549,7 +1549,7 @@ def oda_card(lang, g):
+ # "exit_strip": true (T98, needs confirm_exit) adds a narrow strip OUTSIDE the game frame in the phone shell (top when
+ # upright, left edge when sideways; the iframe shrinks by it, nothing is covered) with one "Back to site" button that
+ # opens the same question: an exit that does not depend on Back (a game may keep Back for itself).
+-# "game_exit": true (needs confirm_exit) = the game draws its own close / fullscreen buttons: oyun-kopru.js (only on such
++# "game_exit": true (needs confirm_exit, not with phone_tabs false) = the game draws its own close / fullscreen buttons: oyun-kopru.js (only on such
+ # pages) talks to it with same-origin messages and hides the corner buttons, phone shell and desktop fullscreen alike,
+ # after the game's "ready"; a game that never says it keeps them.
+ SHELL_CORNER_KEYS = ("home_top", "close_top", "home_top_p", "close_top_p", "home_inset", "close_inset")   # play shell corner buttons, see game_page()
+@@ -2247,6 +2247,8 @@ def check():
+             f"{g['id']}: shell.exit_strip must be true or false and needs confirm_exit true (it opens the question)"
+         assert type(sh.get("game_exit", False)) is bool and (not sh.get("game_exit") or cikis(g)), \
+             f"{g['id']}: shell.game_exit must be true or false and needs confirm_exit true (Back must ask)"
++        assert not (sh.get("game_exit") and sh.get("phone_tabs") is False), \
++            f"{g['id']}: shell.game_exit cannot go with phone_tabs false (the tabs are the way out until the game says ready)"
+         assert not {"side", "top", "top_portrait", "side_portrait"} & set(sh), \
+             f"{g['id']}: shell side/top/top_portrait/side_portrait are gone (2026-12-07): use {SHELL_CORNER_KEYS}"
+         assert sh.get("center", False) in (True, False, "phone") and (not sh.get("center") or not {"home_side", "close_side", "home_inset", "close_inset"} & set(sh)), \
+diff --git a/portal/test_oyun_kopru.py b/portal/test_oyun_kopru.py
+index 43553379..af47876b 100644
+--- a/portal/test_oyun_kopru.py
++++ b/portal/test_oyun_kopru.py
+@@ -24,6 +24,8 @@ def kural(shell):
+ ok("build: game_exit + confirm_exit kabul", kural({"confirm_exit": True, "game_exit": True}))
+ ok("build: game_exit tek başına ret", not kural({"game_exit": True}))
+ ok("build: game_exit 'yes' / 1 ret", not kural({"confirm_exit": True, "game_exit": "yes"}) and not kural({"confirm_exit": True, "game_exit": 1}))
++ok("build: game_exit + phone_tabs:false ret, phone_tabs:true kabul", not kural({"confirm_exit": True, "game_exit": True, "phone_tabs": False})
++   and kural({"confirm_exit": True, "game_exit": True, "phone_tabs": True}) and kural({"confirm_exit": True, "phone_tabs": False}))
+ game = copy.deepcopy(base); game["shell"] = {"confirm_exit": True, "game_exit": True}; game["play"] = "/_test/play/"
+ PAGE = build.game_page(build.use_lang("tr"), game)
+ off = copy.deepcopy(game); off["shell"]["game_exit"] = False
+@@ -148,7 +150,7 @@ try:
+         ev(f"{W}.ready()"); ok(n + "ready → sekmeler gizli", until("!" + TABS)); shot(f"{w}x{h}-ready")
+         i = son("init"); bekle = "phone" if phone else "fullscreen"
+         ok(n + f"init: mode {bekle}, zarf ve alanlar", i.get("src") == "zp-portal" and i.get("v") == 1 and i.get("mode") == bekle and i.get("fs") is True and i.get("canFs") is True
+-           and i.get("lang") == "tr" and set(i.get("visit", {})) == {"src", "med", "camp", "d"} and i["visit"]["d"] == ("mobile" if phone else "desktop"), i)
++           and i.get("lang") == "tr" and set(i.get("utm", {})) == {"src", "med", "camp"} and i.get("d") == ("mobile" if phone else "desktop"), i)
+         # 2) fullscreen off / on from inside the game
+         tap_game("x"); ok(n + "oyundan fullscreen off", until("!" + FS)); yokla(lambda: son("mode").get("fs") is False)
+         m = son("mode"); ok(n + "mode mesajı (fs:false)", m.get("fs") is False and m.get("mode") == ("phone" if phone else "page"), m)
+@@ -202,15 +204,30 @@ try:
+     ok(n + "doğru çerçeve, yanlış origin: ready geldi ama yok sayıldı", geldi and ev(OPEN) and ev(TABS), ev("JSON.stringify(duyulan)"))
+     page(412, 915, True, play="?caps=pause"); start(); yokla(lambda: son("init"))
+     ok("caps'te close yoksa telefonda sekmeler kalır", ev(TABS) and son("init").get("mode") == "phone")
+-    # init.visit = what olcum.js itself sends to /api/olay, for every kind of source
++    # ready again while the question is open: the same document keeps its pause, a reloaded one gets its own
++    say = lambda t: sum(m["type"] == t for m in got())
++    n = "soru açıkken "
++    page(412, 915, True); start(); until("!" + TABS)
++    ev("history.back()"); until("document.getElementById('cikis').open"); yokla(lambda: say("pause"))
++    ev(f"{W}.ready()"); iki = yokla(lambda: say("init") == 2); settle()
++    ok(n + "ikinci ready → init yenilenir, pause tek", iki and say("pause") == 1 and say("resume") == 0, got())
++    tap_el('[data-cikis="kal"]'); yokla(lambda: say("resume")); settle(); time.sleep(0.2)
++    ok(n + "ikinci ready → toplam 1 pause, 1 resume", (say("pause"), say("resume")) == (1, 1), got())
++    ev("history.back()"); until("document.getElementById('cikis').open"); yokla(lambda: say("pause") == 2)
++    ev(f"{W}.eskiBelge=1; {W}.location.reload()"); until(f"!{W}.eskiBelge && {W}.document.readyState==='complete' && !!{W}.got")
++    yokla(lambda: say("pause")); settle(); time.sleep(0.2)
++    ok(n + "yenileme → yeni belge 1 init, 1 pause", ev("document.getElementById('cikis').open") and (say("init"), say("pause"), say("resume")) == (1, 1, 0), got())
++    tap_el('[data-cikis="kal"]'); yokla(lambda: say("resume")); settle(); time.sleep(0.2)
++    ok(n + "yenileme → kalınca 1 resume", (say("pause"), say("resume")) == (1, 1), got())
++    # init.utm + init.d = what olcum.js itself sends to /api/olay, for every kind of source
+     for ad, w, coarse, sorgu, ref, bek in (
+             ("utm", 412, True, "?utm_source=TikTok&utm_medium=Video&utm_campaign=Capy_1", "", {"src": "tiktok", "med": "video", "camp": "capy_1", "d": "mobile"}),
+             ("dış bağlantı", 1366, False, "", "http://www.ornek-site.com/yazi", {"src": "ornek-site.com", "med": "", "camp": "", "d": "desktop"}),
+             ("site içi", 412, True, "", f"http://127.0.0.1:{PORT}/", {"src": "internal", "med": "", "camp": "", "d": "mobile"}),
+             ("doğrudan", 1366, False, "", "", {"src": "direct", "med": "", "camp": "", "d": "desktop"})):
+         page(w, 915, coarse, query=sorgu, ref=ref); OLAY.clear(); start(); yokla(lambda: son("init") and OLAY)
+-        o = {k: OLAY[0].get(k) for k in ("src", "med", "camp", "d")} if OLAY else None; i = son("init")
+-        ok(f"init.visit = olcum.js kaydı ({ad})", i.get("visit") == o == bek and i.get("src") == "zp-portal", [i.get("visit"), o])
++        o = {k: OLAY[0].get(k) for k in ("src", "med", "camp", "d")} if OLAY else None; i = son("init"); z = {**i.get("utm", {}), "d": i.get("d")}
++        ok(f"init.utm + d = olcum.js kaydı ({ad})", z == o == bek and i.get("src") == "zp-portal", [z, o])
+     ok("sayfa ve oyunda istisna / CSP ihlali yok", not exc, exc[:3])
+ finally:
+     os.killpg(pr.pid, 15); srv.shutdown(); time.sleep(1); shutil.rmtree(prof, ignore_errors=True)
+diff --git a/site/assets/portal/oyun-kopru.js b/site/assets/portal/oyun-kopru.js
+index 95afd80c..ddfb33b2 100644
+--- a/site/assets/portal/oyun-kopru.js
++++ b/site/assets/portal/oyun-kopru.js
+@@ -3,9 +3,9 @@
+ // the game said it is ready to do so, and come back whenever that game document is gone.
+ // Envelope: {src: 'zp-game' | 'zp-portal', v: 1, type, ...}, same origin only, only from / to the open game's window.
+ //   game -> portal   ready {game, caps: ['close', 'fullscreen', 'pause']} · close · fullscreen {on}
+-//   portal -> game   init {mode, fs, canFs, lang, visit: {src, med, camp, d}} (answer to ready) · mode {mode, fs} ·
++//   portal -> game   init {mode, fs, canFs, lang, utm: {src, med, camp}, d} (answer to ready) · mode {mode, fs} ·
+ //                    pause {reason} / resume {reason}   reason: 'exit' (the "Leave the game?" question) or 'menu'
+-// visit is an object of its own because its src (traffic source) would overwrite the envelope's src.
++// utm is an object of its own because its src (traffic source) would overwrite the envelope's src.
+ // mode: 'phone' (phone shell) · 'fullscreen' (the game box fills the screen) · 'page' (everything else).
+ (() => {
+   'use strict';
+@@ -17,7 +17,6 @@
+ 
+   // Campaign tags and device class: olcum.js's own record (ziyaret.js, cut out of olcum.js by build.py).
+   const { l: lang, src, med, camp, d } = window.zpZiyaret;
+-  const visit = { src, med, camp, d };
+ 
+   const fsEl = () => document.fullscreenElement || document.webkitFullscreenElement || null;
+   const now = () => ({
+@@ -26,7 +25,7 @@
+   });
+   const game = () => frame.querySelector('iframe')?.contentWindow || null;
+ 
+-  let live = null;      // the ready game: {win, caps}; null = not ready, the portal's buttons stay
++  let live = null;      // the ready game: {win, doc, caps}; null = not ready, the portal's buttons stay
+   let last = '';        // last mode told to the game
+   let paused = '';      // reason of the pause the game is in
+   const say = (type, data) => live.win.postMessage({ src: 'zp-portal', v: 1, type, ...data }, location.origin);
+@@ -69,12 +68,17 @@
+     if (!win || ev.origin !== location.origin || ev.source !== win) return;
+     if (!m || typeof m !== 'object' || m.src !== 'zp-game' || m.v !== 1) return;
+     if (m.type === 'ready') {
+-      // a reload or navigation inside the frame drops the game: the portal's buttons return until the next ready
+-      if (!live) win.addEventListener('pagehide', () => { if (live && live.win === win) reset(); }, { once: true });
+-      live = { win, caps: Array.isArray(m.caps) ? m.caps : [] };
++      // The same document may say ready again: caps and init are renewed, but a pause it is in stays as it is.
++      const doc = win.document;
++      if (!live || live.doc !== doc) {
++        reset();
++        // a reload or navigation inside the frame drops the game: the portal's buttons return until the next ready
++        win.addEventListener('pagehide', () => { if (live && live.doc === doc) reset(); }, { once: true });
++      }
++      live = { win, doc, caps: Array.isArray(m.caps) ? m.caps : [] };
+       const at = now();
+-      last = at.mode + at.fs; paused = '';
+-      say('init', { ...at, canFs, lang, visit });
++      last = at.mode + at.fs;
++      say('init', { ...at, canFs, lang, utm: { src, med, camp }, d });
+       show(); hold();
+     } else if (!live) { /* nothing but ready counts before ready */
+     } else if (m.type === 'close') leave();

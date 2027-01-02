@@ -1,0 +1,28 @@
+{
+ "run": "20261223-174706-review-60a2",
+ "run_dir": "/data/data/com.termux/files/home/.aiteam/runs/20261223-174706-review-60a2",
+ "lead": "claude",
+ "pattern": "review",
+ "author": "claude",
+ "reviewers": [
+  {
+   "name": "rev1",
+   "role": "reviewer",
+   "mate": "codex",
+   "status": "failed",
+   "data": null,
+   "error": "codex wrote no final message",
+   "violations": [],
+   "seconds": 178.5,
+   "cost_usd": null,
+   "tokens": null,
+   "raw": "/data/data/com.termux/files/home/.aiteam/runs/20261223-174706-review-60a2/rev1"
+  }
+ ],
+ "verdict": "SKIPPED_FAILED",
+ "findings": [],
+ "reviewer_verdicts": [
+  "SKIPPED_FAILED"
+ ]
+}
+rc=0

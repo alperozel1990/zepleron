@@ -1,0 +1,92 @@
+{
+ "run": "20261223-134347-review-e55e",
+ "run_dir": "/data/data/com.termux/files/home/.aiteam/runs/20261223-134347-review-e55e",
+ "lead": "user",
+ "pattern": "review",
+ "author": "codex",
+ "reviewers": [
+  {
+   "name": "rev1",
+   "role": "reviewer",
+   "mate": "claude",
+   "status": "ok",
+   "data": {
+    "verdict": "REVISE",
+    "summary": "Okuyarak yaptığım incelemede engelleyici bir kod hatası bulmadım; bulgular düşük önemde. REVISE'ın asıl nedeni doğrulamanın eksik olması.\n\nYAPILAMAYANLAR\n- Testler KOŞULMADI. Bu oturumda komut çalıştırma aracı yok; ne test_tel.py ne test_tel_nginx.py çalıştı.\n- ~/projects/zepleron/docs/tel-v1-denetim-1.md ve studio-ops'taki sözleşme (b511dc9) okunamadı (okuma izni verilmedi). Sözleşmeye uygunluk denetlenmedi. Altı bulguyu commit mesajı ve görev tanımındaki başlıklardan izledim.\n\n(A) Altı bulgu, kod okumasına göre kapanmış görünüyor:\n- 90 gün sınırı: >=90 siliniyor, zamanlayıcı Europe/Istanbul.\n- IPv6 /64: nginx map'inin sıkıştırılmış adres biçimlerini elle izledim, ilk dört grup doğru çıkıyor.\n- Kota uyarıları: var.\n- Kaybolan dosyalar: scan ve day_files FileNotFoundError'ı atlıyor.\n- Artık geçici dosyalar: sil de temizliyor.\n- Bozuk günler: dosya başına yakalanıyor, çıkış kodu 1; export 503 veriyor ya da eksik aktarımla kesiyor.\n\n(B) Ret kuralı:\n- Geçerli olaylar sırasıyla kalıyor.\n- e yalnız tablodaki ad ya da unknown, neden sabit listeden; pid alanı ve olay değerleri sayaca girmiyor. Tek istemci metni build (bulgu 1).\n- 100 anahtar sınırı, yeniden başlatmada yükleme ve gün dönümü doğru görünüyor.\n- sil sayaç dosyasına dokunmuyor, 90 gün kuralı sayacı siliyor, dizin kotası baytlarını sayıyor.\n\n(C) Sayaç yazılamazsa yanıt 204 kalıyor ve sonraki eklemede yeniden deneniyor. Yazılamamış sayım yeniden başlatmada kaybolur. Eşzamanlılık thread kilidi ve flock ile korunuyor.\n\n(D) Doğrulama atlatma ya da yeni DoS bulmadım. sil, ayrıştırılabilen satırlarda yalnız pid alanına bakıyor; bayt araması yalnız bozuk satırlarda çalışıyor.\n\n(E) TR ve EN gizlilik metni içerik olarak aynı. Teknik günlük süresi, K13 ve yedek konusu taslakta açık madde olarak duruyor. docs/tel.md'de küçük tutarsızlıklar var (bulgu 3).\n\nPASS için: iki test dosyası koşulup geçmeli ve sözleşme ile ilk denetimin ret kuralı karşılaştırılmalı.\n\nVERDICT: REVISE",
+    "findings": [
+     {
+      "severity": "low",
+      "file": "portal/server/tel.py",
+      "line": 446,
+      "title": "build üzerinden istemci metni (büyük harfli ya da noktayla bölünmüş pid dahil) sayaca giriyor ve sil'den sonra kalıyor",
+      "evidence": "build ENVELOPE'ta `[A-Za-z0-9._+-]{1,64}` desenli istemci metni. Koruma yalnız `pid not in packet['build']`. Girdi: build = pid.upper(), ya da pid'in ortasına bir nokta konmuş hali, ya da '192.168.1.10'; hepsi .ret.json'a yazılır. `sil` bu dosyaya dokunmaz, 90 gün boyunca kalır. Bunu yalnız hatalı ya da kötü niyetli istemci tetikler. test_rejection_reasons_order_and_privacy yalnız birebir küçük harfli pid'i sınıyor.",
+      "suggested_fix": "Sayaçta build'i oyunun gerçek biçimiyle sınırla (örneğin 7-12 hex, sözleşme izin veriyorsa); uymayanı 'other' yap. En azından karşılaştırmayı küçük harfe çevirip ayırıcıları atarak yap."
+     },
+     {
+      "severity": "low",
+      "file": "portal/server/tel.py",
+      "line": 603,
+      "title": "Son satırı yarım kalmış günde export, sayaç satırını yarım satıra yapıştırıyor",
+      "evidence": "repair() yalnız içinde bulunulan günün ilk açılışında çalışır. 23:59'da çökme ya da güç kesintisiyle yarım kalan satır o günün dosyasında kalır ve bakim bunu gzip'e olduğu gibi taşır. Export veriyi '\\n' kontrolü yapmadan akıtıp ardından ret_line yazar; çıktı `{\"t\":...,\"ev\":[{\"ret\":[...]}` olur. Sayaç kaybolur ve son satır ayrıştırılamaz. Önceden yalnız yarım satır olurdu. Bu durumu sınayan test yok.",
+      "suggested_fix": "Akıtılan son bayt '\\n' değilse ve ret_line doluysa araya '\\n' ekle; Content-Length'i de buna göre hesapla. Alternatif olarak bakim geçmiş günlerde sıkıştırmadan önce repair uygulasın. Yarım satırlı bir test ekle."
+     },
+     {
+      "severity": "low",
+      "file": "docs/tel.md",
+      "line": 50,
+      "title": "docs/tel.md export ve uyarı davranışını eksik ya da yanlış anlatıyor",
+      "evidence": "Satır 50, Content-Length'i 'açık dosyanın boyutu (gzip: ISIZE)' diye veriyor; kod `size + len(ret_line)` gönderiyor (tel.py:591). Satır 48 'eksik dosya 404' diyor; yalnız sayaç dosyası varsa 200 dönüyor (tel.py:564-572). Satır 132 uyarıların 'her düzey ve gün için bir kez' olduğunu söylüyor; dizin uyarısı güne bağlı değil, yalnız %80'in altına inip yeniden çıkınca ya da yeniden başlatınca tekrarlanıyor (tel.py:459-464). zepleron-tel-bakim.service:1 yorumu hâlâ '90 günden eski' diyor; kod >=90 siliyor.",
+      "suggested_fix": "Content-Length'e sayaç satırının eklendiğini, 404'ün iki dosya da yoksa döndüğünü ve dizin uyarısının gerçek tekrar koşulunu yaz; birim yorumunu '90 gün ve üstü' yap."
+     }
+    ],
+    "confidence": 0.55
+   },
+   "error": "",
+   "violations": [],
+   "seconds": 240.7,
+   "cost_usd": 0.4371204999999999,
+   "tokens": 12747,
+   "raw": "/data/data/com.termux/files/home/.aiteam/runs/20261223-134347-review-e55e/rev1"
+  }
+ ],
+ "verdict": "REVISE",
+ "findings": [
+  {
+   "severity": "low",
+   "file": "portal/server/tel.py",
+   "line": 446,
+   "title": "build üzerinden istemci metni (büyük harfli ya da noktayla bölünmüş pid dahil) sayaca giriyor ve sil'den sonra kalıyor",
+   "evidence": "build ENVELOPE'ta `[A-Za-z0-9._+-]{1,64}` desenli istemci metni. Koruma yalnız `pid not in packet['build']`. Girdi: build = pid.upper(), ya da pid'in ortasına bir nokta konmuş hali, ya da '192.168.1.10'; hepsi .ret.json'a yazılır. `sil` bu dosyaya dokunmaz, 90 gün boyunca kalır. Bunu yalnız hatalı ya da kötü niyetli istemci tetikler. test_rejection_reasons_order_and_privacy yalnız birebir küçük harfli pid'i sınıyor.",
+   "suggested_fix": "Sayaçta build'i oyunun gerçek biçimiyle sınırla (örneğin 7-12 hex, sözleşme izin veriyorsa); uymayanı 'other' yap. En azından karşılaştırmayı küçük harfe çevirip ayırıcıları atarak yap.",
+   "found_by": [
+    "claude"
+   ]
+  },
+  {
+   "severity": "low",
+   "file": "portal/server/tel.py",
+   "line": 603,
+   "title": "Son satırı yarım kalmış günde export, sayaç satırını yarım satıra yapıştırıyor",
+   "evidence": "repair() yalnız içinde bulunulan günün ilk açılışında çalışır. 23:59'da çökme ya da güç kesintisiyle yarım kalan satır o günün dosyasında kalır ve bakim bunu gzip'e olduğu gibi taşır. Export veriyi '\\n' kontrolü yapmadan akıtıp ardından ret_line yazar; çıktı `{\"t\":...,\"ev\":[{\"ret\":[...]}` olur. Sayaç kaybolur ve son satır ayrıştırılamaz. Önceden yalnız yarım satır olurdu. Bu durumu sınayan test yok.",
+   "suggested_fix": "Akıtılan son bayt '\\n' değilse ve ret_line doluysa araya '\\n' ekle; Content-Length'i de buna göre hesapla. Alternatif olarak bakim geçmiş günlerde sıkıştırmadan önce repair uygulasın. Yarım satırlı bir test ekle.",
+   "found_by": [
+    "claude"
+   ]
+  },
+  {
+   "severity": "low",
+   "file": "docs/tel.md",
+   "line": 50,
+   "title": "docs/tel.md export ve uyarı davranışını eksik ya da yanlış anlatıyor",
+   "evidence": "Satır 50, Content-Length'i 'açık dosyanın boyutu (gzip: ISIZE)' diye veriyor; kod `size + len(ret_line)` gönderiyor (tel.py:591). Satır 48 'eksik dosya 404' diyor; yalnız sayaç dosyası varsa 200 dönüyor (tel.py:564-572). Satır 132 uyarıların 'her düzey ve gün için bir kez' olduğunu söylüyor; dizin uyarısı güne bağlı değil, yalnız %80'in altına inip yeniden çıkınca ya da yeniden başlatınca tekrarlanıyor (tel.py:459-464). zepleron-tel-bakim.service:1 yorumu hâlâ '90 günden eski' diyor; kod >=90 siliyor.",
+   "suggested_fix": "Content-Length'e sayaç satırının eklendiğini, 404'ün iki dosya da yoksa döndüğünü ve dizin uyarısının gerçek tekrar koşulunu yaz; birim yorumunu '90 gün ve üstü' yap.",
+   "found_by": [
+    "claude"
+   ]
+  }
+ ],
+ "reviewer_verdicts": [
+  "REVISE"
+ ]
+}
+rc=0

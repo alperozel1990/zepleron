@@ -1,0 +1,7 @@
+# T96 — DD2 web kapısı ölçümünü yeniden çalıştırılabilir hale getir (hazırlık; YAYIN YOK)
+Bağlam: T130'da (dal dicedecks-dd2 99f1152, kanıt reports/zepleron-dd2-portal-20261221/) yaptığın ölçümü yeni DD2 derlemesi gelince TEK KOMUTLA tekrarlamak istiyoruz. Yeni derleme: dice-decks main 83d2f911 sonrası (T213: portal eli 13–16 kart yatay kaydırmasız), DD2 Geliştirici T220 ile geliyor; gelince ~/projects/dice-decks/build/dd2-web/ (QA: build/dd2-web-qa) yenilenir.
+Yap:
+1) T130'da kullandığın ölçüm adımlarını (ui-fit, uiq dump/probe, portal iframe görüntüsü, konsol/CSP/dış istek denetimi) bir betiğe/rehbere topla: zepleron-website tools/ altında ya da bu repoda docs/ekip/dd2-olcum.md (+ betik). Girdi: paket yolu. Çıktı: reports/zepleron-dd2-portal-<tarih>/ + tek PASS/FAIL tablosu.
+2) Görünüm listesi sabit: portal iframe 1003×564 (≈1000×564), 873×491, 830×467; Büyük pencere; 1366×768; 1920×1080; mobil 360×800 — her birinde menü + oyun içi (13–16 kartlık el dahil). Eşikler: aksiyon kaydırmasız, yazı ≥12 px, kırpılma/taşma yok, fare hedefi ≥24 (ana eylemler ≥44), konsol/CSP/dış istek 0. Firefox/Safari yoksa NOT_RUN.
+3) Betiği MEVCUT paketle kuru çalıştırıp çalıştığını doğrula (sonuç eski FAIL'in hâlâ olduğunu göstermeli: 13 kartlık el 1003×564'te taşıyor — yeni derleme gelmediyse bu beklenen).
+YAPMA: main/canlı/nginx yükleme, dice-decks reposunu değiştirme. Bitince: betik yolu, tek komut, kuru koşu sonucu. Son satır: DURUM: BİTTİ / DEVAM / ENGEL.

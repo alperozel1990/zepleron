@@ -1,0 +1,6 @@
+# İş emri: çıkış düğmesi standardı, site tarafı
+Standart: `~/projects/zepleron/docs/web-cikis-dugmesi-standardi.md`. main'den dal `cikis-standart`.
+1. **Tablet eşiği** (`portal.js` `phone`, aynı kuralı kullanan CSS ve köprü dahil): dokunmatik tablette genişlikten bağımsız telefon kabuğu. Öneri `(max-width: 760px), (pointer: coarse) and (hover: none)`; fareli dokunmatik dizüstü sayfada kalsın. 1180×820, 1280×800, 1366×1024 dokunmatik ile 1366×768 ve 1920×1080 fareyi test et. Köşe düğmeli eski oyunlarda da tablet yatayda çıkış yolu ve yerleşim bozulmasın; bozulan oyun varsa eşiği yalnız `game_exit` oyunlarında uygula ve bana yaz.
+2. **build.py:** `status: web` olup `game_exit` olmayan oyunları tek satır uyarıyla listele; geçiş listesinde olmayan (yeni) oyunda build dursun.
+3. **Dice & Decks hazırlığı, ayrı dal `dd-yatay`** (paketle birlikte yayınlanacak, tek başına ALMA): `orientation: "landscape"`, `shell` içine `game_exit` + `confirm_exit`; TR/EN SSS, "nasıl oynanır" ve açıklamada "dikey ve yatay" geçen her yer (games.json:282, :344 ve benzerleri) → telefonda yatay oynanır, dik tutunca çevirme uyarısı. Tablet dahil doğruluğunu paket gelince ölç.
+4. Site denetçi PASS → `cikis-standart` main'e; `dd-yatay` bekler.

@@ -1,0 +1,65 @@
+diff --git a/portal/server/test_profil.mjs b/portal/server/test_profil.mjs
+index e5646e8..a839136 100644
+--- a/portal/server/test_profil.mjs
++++ b/portal/server/test_profil.mjs
+@@ -53,8 +53,11 @@ const tick = (ms) => { clock += ms; };
+ 
+ // --- allowlist = games.json
+ const gj = JSON.parse(fs.readFileSync(path.join(here, '../games.json'), 'utf8'));
+-const ids = (Array.isArray(gj) ? gj : gj.games).map((g) => g.id);
+-check('ZP_OYUNLAR = games.json id listesi', JSON.stringify(vm.runInContext('ZP_OYUNLAR', sandbox)) === JSON.stringify(ids), ids);
++const ids = (Array.isArray(gj) ? gj : gj.games).filter((g) => g.status === 'web').map((g) => g.id);
++check('ZP_WEB_GAMES = games.json status "web" (stats/XP/rozet kabul listesi)', JSON.stringify([...vm.runInContext('ZP_WEB_GAMES', sandbox)].sort()) === JSON.stringify([...ids].sort()), ids);
++check('ZP_VERI_OYUNLARI = web oyunları + eski oyunlar (silme ve profil okuma)', JSON.stringify(vm.runInContext('ZP_VERI_OYUNLARI', sandbox)) === JSON.stringify(vm.runInContext('ZP_WEB_GAMES.concat(ZP_ESKI_OYUNLAR)', sandbox))
++  && vm.runInContext('ZP_ESKI_OYUNLAR', sandbox).includes('prensesinyolu') && !vm.runInContext('ZP_ESKI_OYUNLAR', sandbox).some((g) => ids.includes(g)));
++check('ZP_OYUNLAR ikinci kopyası yok (tek kaynak)', vm.runInContext('typeof ZP_OYUNLAR', sandbox) === 'undefined');
+ 
+ // --- name filter via zp_name_check
+ const nc = (ad, u = A) => call('zpNameCheck', u, { ad }).v;
+diff --git a/portal/server/zp.js b/portal/server/zp.js
+index 71e336c..f092afd 100644
+--- a/portal/server/zp.js
++++ b/portal/server/zp.js
+@@ -200,7 +200,7 @@ function zpDeleteAccount(ctx, logger, nk, payload) {
+   try { nk.sqlExec('DELETE FROM studio_event WHERE user_id = $1', [ctx.userId]); } catch (e) { /* no studio table yet */ }
+   zpAdBirak(nk, ctx.userId);   // Profil A1: the name stays reserved 30 days (no free rename by delete + new account)
+   // Progress objects (C3/C5) by name as well: accountDeleteId removes the user's storage too, this does not depend on it.
+-  var mine = [['xp', 'merged'], ['xp', 'total'], ['gorev', 'gun'], ['stats', 'all'], ['ad', 'takma']].concat(ZP_WEB_GAMES.map(function (g) { return ['stats', g]; }));
++  var mine = [['xp', 'merged'], ['xp', 'total'], ['gorev', 'gun'], ['stats', 'all'], ['ad', 'takma']].concat(ZP_VERI_OYUNLARI.map(function (g) { return ['stats', g]; }));
+   try { nk.storageDelete(mine.map(function (x) { return { collection: x[0], key: x[1], userId: ctx.userId }; })); } catch (e) { logger.warn('delete: progress objects: %s', e && e.message); }
+   // C4 score attempts (skor_deneme: g:<oyun>:<gun>, s:<oyun>, d:<deneme id>), keys vary: listed, then deleted
+   try {
+@@ -382,7 +382,11 @@ function zpStatsBump(ctx, logger, nk, payload) {
+ //   ad/takma        {name}: the nickname saved through the account update, the only name public lists show
+ //                   (read/write 0; set in zpBeforeUpdateAccount)
+ // "Usta" (top 10 of a game) is left out until the C4 leaderboards are live.
+-var ZP_WEB_GAMES = ['burnnotice', 'dicedecks', 'rideordie', 'quiver', 'buynumbers', 'snowyslide', 'aspava', 'prensesinyolu', 'mermeriplik'];   // games.json status "web" (test_zp.mjs checks)
++var ZP_WEB_GAMES = ['burnnotice', 'dicedecks', 'rideordie', 'quiver', 'buynumbers', 'snowyslide', 'aspava', 'totemquest', 'mermeriplik'];   // = games.json status "web": the only games that accept play stats / XP / badges (test_zp.mjs + test_profil.mjs check)
++// Games no longer on the portal whose per-user data may still exist (stats/<id>, Prensesin Yolu receipts and boards):
++// read for XP / profile and removed on account deletion, never written again.
++var ZP_ESKI_OYUNLAR = ['prensesinyolu'];
++var ZP_VERI_OYUNLARI = ZP_WEB_GAMES.concat(ZP_ESKI_OYUNLAR);   // every game that can hold a user's stats (delete + profile read)
+ var ZP_TZ_MS = 3 * 3600 * 1000;   // Europe/Istanbul is UTC+3 all year (no DST since 2016); goja has no time zone data
+ var ZP_DAYS_MAX = 366;
+ var ZP_XP_GAME = 20;
+@@ -1560,7 +1564,6 @@ function zpInitModule(ctx, logger, nk, initializer) {
+ // Display name = ad#kod (K5; the random username stays). First name and the first rename are free, then one rename per
+ // 30 days (network wide). Owner decisions still open (16+ declaration, minimum play time before a name, freeing names of
+ // long-inactive guests): zpAdOnKosul() is the one place for them.
+-var ZP_OYUNLAR = ["burnnotice", "dicedecks", "rideordie", "quiver", "buynumbers", "snowyslide", "aspava", "prensesinyolu", "mermeriplik"];   // = portal/games.json ids (test_profil.mjs checks)
+ var ZP_AD_GUN = 30 * 86400000;
+ var ZP_AD_SURE = 300;                  // owner 2026-12-07: a guest picks a name after 5 min of server-measured play
+ var ZP_AD_BOS_GUN = 90 * 86400000;     // owner 2026-12-07: a guest's name is free after 90 days without a visit
+@@ -1901,10 +1904,10 @@ function zpProfileGet(ctx, logger, nk, payload) {
+   if (v && zpAdKayip(nk, uid, v)) { v = zpAdSifirla(nk, uid, prof, now); serbest = true; }
+   else zpTakmaOnar(nk, uid, v, false);   // a lost ad/takma write of zp_profile_set is repaired here
+   var st = {};
+-  nk.storageRead(ZP_OYUNLAR.map(function (g) { return { collection: 'stats', key: g, userId: uid }; }))
++  nk.storageRead(ZP_VERI_OYUNLARI.map(function (g) { return { collection: 'stats', key: g, userId: uid }; }))
+     .forEach(function (o) { st[o.key] = o.value || {}; });
+   var games = [], xp = 0;
+-  ZP_OYUNLAR.forEach(function (g) {
++  ZP_VERI_OYUNLARI.forEach(function (g) {
+     var x = st[g];
+     if (!x) return;
+     var sec = Math.max(0, Number(x.seconds) || 0);

@@ -1,0 +1,5 @@
+# T20 — Firefox ≥126 ve Safari/WebKit gerçek ekran görüntüleri (PC; HAZIRLIK + kuru koşu)
+Önce `pc status` (bağlı değilse ENGEL yaz, bekleme). Kısa oturum, aynı işi iki kez yapma, görüntüleri kırp/küçült.
+Amaç: DD2 web paketi (telefonda ~/projects/dice-decks/build/dd2-web/, yeni derleme birkaç saat içinde gelecek) Firefox ≥126 ve WebKit (Safari motoru; Playwright webkit ya da PC'de Safari yoksa bunu açıkça yaz) altında portal yerleşimlerinde bozuk mu?
+Şimdi: 1) PC'de Playwright + firefox + webkit kurulu mu bak (kurulumu minimal, sır/hesap yok); 2) mevcut paketi `pc put` ile al, yerel statik sunucuyla aç; 3) kuru koşu: 1003×564, 873×491, 830×467, 1366×768, 1920×1080, 768×1024, 360×800 × {menü, oyun içi 13–16 kartlık el}; yazı ≥12 px, kaydırma yok, taşma yok, konsol hatası; görüntüleri küçük PNG olarak reports/zepleron-dd2-firefox-webkit-<tarih>/ altına koy (telefona `pc get` ile); 4) betiği yeniden çalıştırılabilir bırak (tek komut, girdi = paket yolu).
+Yeni derleme gelince tek komutla tekrar koşulacak. Rıza şeridi (CMP) eklenince de yeniden ölçülecek. YAPMA: hesap açma/oturum, canlı site değişikliği. Son satır: DURUM: BİTTİ / DEVAM / ENGEL.

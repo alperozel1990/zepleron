@@ -1,0 +1,1313 @@
+diff --git a/docs/taslak-gizlilik-tel-v1.md b/docs/taslak-gizlilik-tel-v1.md
+index 3fa38303..a76e19da 100644
+--- a/docs/taslak-gizlilik-tel-v1.md
++++ b/docs/taslak-gizlilik-tel-v1.md
+@@ -2,7 +2,7 @@
+ 
+ Durum (2026-12-23): taslak, yayında değil. Uyum onayı ve sahip kararı olmadan siteye girmez; metin canlıya çıkmadan kayıt açılmaz.
+ Yeri: `portal/legal/privacy.{tr,en}.html`, 3. bölüme yeni madde + 4. (hukuki sebep), 7. (aktarım) ve saklama listesine birer satır.
+-Kaynak: studio-ops `docs/analitik/web-telemetri-standardi-v1.md` §2-§6 (v1.1, 186e6cc). İlk oyun: Capy Knots (yalnız web).
++Kaynak: studio-ops `docs/analitik/web-telemetri-standardi-v1.md` §2-§6 (v1.1, b511dc9). İlk oyun: Capy Knots (yalnız web).
+ 
+ ## Türkçe
+ 
+@@ -20,13 +20,13 @@ için bunu **takma adlı kişisel veri** sayar ve öyle koruruz.
+ 
+ **IP adresi:** Kötüye kullanımı önlemek için IP adresiniz sunucu belleğinde kısa süreliğine işlenir; ölçüm kayıtlarına yazılmaz.
+ Sitenin diğer sayfalarında IP adresi teknik günlüklerde 14 güne kadar tutulur. [SÜRE: bkz. madde 8] Buna oyunun kendi sayfası
+-(`/oyun/capyknots/`) da dahildir. Kayıttaki sunucu saati tam saate yuvarlanır.
++(`/oyun/capyknots/`) da dahildir. Kayıttaki sunucu saati tam saate aşağı yuvarlanır.
+ 
+ **Kapatma:** Oyunda Ayarlar → "Tanılama gönder" anahtarını kapat. Gönderilmemiş kayıt silinir, yeni kayıt gönderilmez. Tarayıcın
+ Global Privacy Control sinyali gönderiyorsa anahtar kapalı sayılır. Tarayıcında yalnızca bu tercihin ve (sorulduysa) izin yanıtın saklanır.
+ 
+ **Silme:** Ayarlar'da o ziyaretin kodu görünür. Kodu <a href="mailto:support@zepleron.com">support@zepleron.com</a> adresine gönderirsen
+-o ziyaretin bütün kayıtlarını sileriz. Kodu saklamadıysan hangi kaydın sana ait olduğunu bulamayız; kayıt en geç 90 gün içinde kendiliğinden silinir.
++o ziyaretin bütün kayıtlarını sileriz. Kodu saklamadıysan hangi kaydın sana ait olduğunu bulamayız; kayıt 90 gün dolunca, en geç 91 gün içinde kendiliğinden silinir.
+ 
+ ### Amaç ve hukuki sebep bölümüne
+ Hamle kaydı: bölümlerin zorluğunu ayarlamak, hataları bulmak ve oyunu geliştirmek. Türkiye'de meşru menfaat (KVKK md. 5/2-f). Avrupa
+@@ -36,7 +36,7 @@ Ekonomik Alanı, Birleşik Krallık ve İsviçre'de iznin: ekrandaki şeritte ka
+ Hamle kayıtları DigitalOcean'ın Frankfurt (Almanya) veri merkezindeki sunucumuzda durur. Türkiye'den oynuyorsan bu, verinin yurt dışına aktarılması demektir. [YER TUTUCU K13: KVKK md. 9 dayanağı; karar verilmeden doldurulmaz]
+ 
+ ### Saklama listesine
+-Hamle kayıtları: 90 gün, sonra otomatik silinir.
++Hamle kayıtları: 90 gün; süre dolunca, en geç 91 gün içinde otomatik silinir.
+ 
+ ### Veri sorumlusu (sayfada zaten var, değişmez)
+ Zepleron Studios (Alper Özel), İstanbul, Türkiye, support@zepleron.com.
+@@ -64,7 +64,7 @@ browser sends a Global Privacy Control signal, the switch counts as off. Only th
+ are stored in your browser.
+ 
+ **Deletion:** Settings shows the code of the current visit. Send it to <a href="mailto:support@zepleron.com">support@zepleron.com</a>
+-and we delete every record of that visit. Without the code we cannot tell which record is yours; it is deleted automatically within 90 days.
++and we delete every record of that visit. Without the code we cannot tell which record is yours; it is deleted automatically once 90 days have passed, within 91 days at the latest.
+ 
+ ### Purposes and legal bases section
+ Move recording: balancing level difficulty, finding errors and improving the game. In Türkiye: legitimate interest (KVKK Art. 5/2-f). In
+@@ -76,14 +76,16 @@ Move records are stored on our server in DigitalOcean's data centre in Frankfurt
+ of your data abroad. [PLACEHOLDER K13: basis under KVKK Art. 9; not to be filled in before the decision]
+ 
+ ### Retention list
+-Move records: 90 days, then deleted automatically.
++Move records: 90 days; deleted automatically after that, within 91 days at the latest.
+ 
+ ### Controller (already on the page, unchanged)
+ Zepleron Studios (Alper Özel), Istanbul, Türkiye, support@zepleron.com.
+ 
+ ## Yayından önce doğrulanacaklar (metin bunlara dayanıyor)
+ 1. **Yurt dışı aktarımın KVKK md. 9 dayanağı (K13) açık.** Metinde yer tutucu var. Sözleşme §2a: K13 ve şerit kararı kapanmadan kayıt açılmaz.
+-2. **Rıza şeridi** sahip kararı bekliyor. Şeritsiz çıkılırsa hukuki sebep paragrafı yanlış olur.
++2. **Rıza şeridi ve Türkiye** sahip kararı bekliyor. Sözleşme §2a'nın varsayılanı: karar gelene kadar cihaz saat dilimi `Europe/Istanbul` ise
++   hiçbir şey gönderilmez, diğer her yerde şerit. Taslak ise Türkiye'de kayıt açık (K13 kapanmış) hali anlatır; kayıt orada kapalıyken yayınlanırsa
++   Türkiye'nin hukuki sebep ve aktarım cümleleri çıkarılmalı. Şeritsiz çıkılırsa hukuki sebep paragrafı yanlış olur.
+ 3. **support@zepleron.com** açık mı: MX kaydı var, kutunun okunduğu doğrulanmadı.
+ 4. **Sunucu yedeği:** DigitalOcean otomatik yedeği açıksa silinen kayıt yedekte kalır; metin yedekten söz etmiyor. Bakılmadı (UNKNOWN).
+ 5. **İstemci metne uymalı:** ayar adı ("Tanılama gönder" / "Send diagnostics"), kodun Ayarlar'da görünmesi. Capy Knots arayüzü İngilizce;
+@@ -91,8 +93,11 @@ Zepleron Studios (Alper Özel), Istanbul, Türkiye, support@zepleron.com.
+ 6. **`/capyknots/play/` günlüğü** gerçekten kapalı olmalı (docs/ornek-nginx-capyknots.conf). http:// ile gelen ilk istek ayrı sunucu
+    bloğunda yönlendiriliyor; o satır genel günlüğe düşebilir.
+ 7. Mevcut "Anonim oynanma sayımı … kimlik kullanılmaz" maddesi yalnız `/api/olay` için doğru kalır; hamle kaydı ayrı madde olmalı, ikisi birleştirilmemeli.
+-8. **Teknik günlük süresi üç yerde farklı.** Bu taslak sözleşme §6'nın cümlesini kullanır ("14 güne kadar"). Sunucuda 14 döndürülmüş dosya +
++8. **Teknik günlük süresi üç yerde farklı.** Bu taslak sözleşme §6'nın cümlesini kullanır ("14 güne kadar"); sözleşmeye göre bu haliyle YAYINLANMAZ, süre Uyum'a sorulacak. Sunucuda 14 döndürülmüş dosya +
+    o günün dosyası durur, yani gerçek üst sınır 14 günü biraz aşar. Sitedeki metin (`privacy.tr/en.html`, saklama listesi) "en fazla 90 gün"
+    der. Yayından önce üçü tek ifadeye indirilmeli; sitedeki satıra bu dalda dokunulmadı.
+ 9. **`/capyknots/play/` için http:// ve www. istekleri** yönlendirme bloklarında günlüğe düşer (madde 6); oyun iframe'i https://zepleron.com
+    adresini kullandığından olağan oynayışta oluşmaz.
++10. **Saklama süresi (90 / 91 gün):** `tel.py bakim` gün dosyasını adındaki günden 90 gün sonra, gece 03:20-03:30'da (Türkiye saati) siler.
++   Günün ilk dakikasında yazılan kayıt en çok 90 gün 3,5 saat durur; metin bu yüzden "en geç 91 gün" der. Sunucu o gece kapalıysa ya da
++   bakım hata verirse silme bir sonraki koşuya kalır. "90 gün içinde" yazılmak istenirse koşul 89 güne inmeli.
+diff --git a/docs/tel.md b/docs/tel.md
+index 3a9186ef..d3f54b22 100644
+--- a/docs/tel.md
++++ b/docs/tel.md
+@@ -9,7 +9,9 @@ Merging to main makes the nginx changes live through autopull. Autopull does not
+ `portal/server/tel.py` uses Python 3.10+ and the standard library. It listens on `127.0.0.1:8789` by default.
+ `POST /api/tel/v1` accepts one packet with up to 50 events, 32768 body bytes and 5120 compact UTF-8 bytes (5 KB) per
+ received event. Unknown fields count toward the received size and are then dropped. No free text is stored.
+-Known fields with invalid values reject the whole packet. Replies are 204, 400, 413, 429 or 503.
++Bad JSON or a bad envelope rejects the whole packet (400); more than 50 events or a larger body gives 413. With a valid envelope an event
++that breaks a rule is dropped alone, the others are stored in their order and the answer is 204, also when every event was dropped (then no
++line is written; the missing `seq` shows it). 429 = a limit, 503 = the disk.
+ 
+ Each line is one packet, with `v`, `g`, `build`, `engine`, `pack`, `pid`, `seq`, `l`, `d`, `cs`, cleaned source
+ fields `src`, `med`, `camp`, and `ev`. This is the format Capy's `tools/replay.mjs` reads. Event fields include
+@@ -31,20 +33,36 @@ Every blast requires `asked`; rejected moves require `reason` unless `result` is
+ `wv` need not match `gone` in length, since a blast includes only pre-explosion exits in `wv`.
+ `by` accepts an integer or up to 64 integers; `stoppedBy` and `touched` are integers, `dir` is 0|1,
+ `from`, `to`, `asked`, `moved`, `chain` are numbers, `reason` is a short token and `cut` can only be 1.
+-Missing, null or empty-string required fields reject the whole packet with 400; `gone: []` is valid.
+-Oversize events return 413; the server does not perform the client's optional `pt` removal.
++Missing, null or empty-string required fields drop that event; `gone: []` is valid.
++An event over 5120 bytes is dropped too; the server does not perform the client's optional `pt` removal.
+ 
+ Files are `/var/lib/zepleron/tel/YYYY-MM-DD.jsonl`, mode 0640, in a 0750 directory. Past days become single-member
+-`.jsonl.gz` files. Dates more than 90 days before today's Turkey date are deleted; exactly 90 days old is kept.
++`.jsonl.gz` files. A day file is deleted when its date is 90 or more days
++before today's Turkey date. The timer runs 03:20-03:30 Turkey time, so a record lives at most 90 days and 3.5 hours (the privacy text says
++91 days at the latest); a missed or failed run is made up for by the next one.
+ This is pseudonymous data: `pid` identifies one visit. It is not anonymous. No IP, user-agent, Referer, cookie,
+ request body log or traceback is written by the endpoint. Site-wide and upstream logs are a separate matter.
+ Nginx uses the IP only in its in-memory rate limit. Source tags can contain a short source label, not a full URL.
+ 
+ `GET /api/tel/v1/export?gun=YYYY-MM-DD` checks `Authorization: Bearer <key>` first. No key or wrong key gives
+-401, a bad date gives 400, and a missing file gives 404. It streams NDJSON from an open file in chunks of at
++401, a bad date gives 400, and a missing file gives 404. The last line may be the day's rejection
++counter instead of a packet (see below). It streams NDJSON from an open file in chunks of at
+ most 64 KB, including decompression for gzip. Its Content-Length is the open file's size (gzip: ISIZE).
+ Every other route or unsupported method gives 404. There is no public delete endpoint.
+ 
++## Rejection counter
++
++`YYYY-MM-DD.ret.json` next to the day file, one line, and the last line of that day's export:
++```json
++{"ret":[{"g":"capyknots","build":"1bd4956","e":"move","neden":"missing","n":3}]}
++```
++`e` is a name from the server's table or `unknown`, never the client's text. `neden` is one of: `shape` (not an object, or no event name),
++`unknown` (name not in the table), `size` (over 5120 bytes), `missing` (required field), `type` (wrong type, value or range), `length` (`pt` and
++`path` differ). One reason per event, the first that applies. No pid and no field value; `build` is the client's, so a day holds at most 100
++different keys and the rest adds to one key that says `other` everywhere. Tell the line apart by its key: packets have `ev`, this line has `ret`
++(Capy's replay skips it). It survives a restart, is deleted with the 90-day rule, counts for the directory quota and is not touched by
++`sil`. If writing it fails, the packet's answer stays 204 and the counts are written with the next rejection.
++
+ ## Install order (owner action, not performed)
+ 
+ 1. Measure free disk on the filesystem that holds the data:
+@@ -80,7 +98,7 @@ Every other route or unsupported method gives 404. There is no public delete end
+    systemctl enable --now zepleron-tel-bakim.timer
+    systemctl list-timers zepleron-tel-bakim.timer
+    ```
+-   The timer runs at 03:20 server time plus up to 10 minutes of random delay. It catches missed runs after boot.
++   The timer runs at 03:20 Turkey time (Europe/Istanbul, set in the unit) plus up to 10 minutes of random delay. It catches missed runs after boot.
+ 5. Only now merge the nginx change, with owner approval. Autopull installs it and reloads nginx. Check `nginx -t`
+    on the server and test the endpoint. `docs/ornek-nginx-capyknots.conf` is only an example, not included anywhere.
+    A single-file game build with inline scripts needs exact script hashes before its play block can be enabled.
+@@ -104,6 +122,33 @@ All settings are environment variables. Restart after changing them. Defaults:
+ | TEL_MAX_DAY_BYTES | 100000000 raw bytes |
+ | TEL_MAX_DIR_BYTES | 2000000000 bytes |
+ 
++### Remaining risk: one source can fill the day quota
++
++nginx lets one IPv4 address or one IPv6 /64 send 30 packets a minute. At 32 KB each that is about 1 MB a minute, so a single hostile source
++reaches the 100 MB day quota in about 105 minutes and every other player gets 429 until midnight Turkey time. The game is not affected
++(the client drops what it cannot send); only that day's measurements are. The per-address limit is not lower on purpose: mobile
++carriers and schools put many players behind one address.
++
++The service warns once per level and day in the journal, without an address or packet data: day quota 50% and 80%, directory 80%.
++```sh
++journalctl -u zepleron-tel --since today | grep warning
++```
++Cleaning up by hand after such a flood (the day's real records go too unless their pids are known):
++```sh
++cd /var/lib/zepleron/tel; D=$(TZ=Europe/Istanbul date +%F)
++# which visits wrote most (bytes, pid); a flood with a new pid per packet shows many small ones instead
++sudo -u zptel python3 -I -c 'import sys,json,collections as c
++n=c.Counter()
++for l in open(sys.argv[1]): n[json.loads(l)["pid"]]+=len(l)
++print(len(n),"visits"); [print(b,p) for p,b in n.most_common(10)]' "$D.jsonl"
++# few pids: remove each one, the service keeps running
++sudo -u zptel /usr/bin/python3 -I /var/www/zepleron/portal/server/tel.py sil <pid>
++# many pids: drop the whole day file
++systemctl stop zepleron-tel && rm "$D.jsonl"
++# both ways end with a restart: it recounts the day and directory quotas
++systemctl restart zepleron-tel
++```
++
+ Use positive limits. Minute windows are fixed clock minutes. PID quotas are in memory and reset on restart or
+ entry eviction. Today's global quota resumes from its line count after restart. There is no seq deduplication;
+ a retried accepted packet is another line. Invalid, limited and failed packets do not increase counters.
+@@ -124,13 +169,16 @@ directory, fsync it, replace the destination, and fsync the directory. Only regu
+ are processed; symlinks are ignored. Do not manually put future-day or multi-member gzip files in this directory.
+ Maintenance merges an existing gzip with the raw file before removing the raw file. A crash after publishing
+ the merged gzip but before removing the raw source can leave duplicate lines on the next merge; no lines are
+-lost. Temporary files left by a crash are removed on the next maintenance run.
++lost. Temporary files left by a crash are removed by the next `sil` or `bakim`.
++A day file that cannot be read (corrupt gzip) is left as it is, named on stderr (`tel: failed: <file>`) and skipped; the other days are
++processed and the exit code is 1. Export answers 503 for it, or breaks the transfer short of Content-Length if the damage is further in.
+ 
+ ## Checks and deletion
+ 
+ Run locally:
+ ```sh
+ PYTHONDONTWRITEBYTECODE=1 python3 portal/server/test_tel.py
++python3 portal/server/test_tel_nginx.py   # rate-limit key: IPv4 address / IPv6 /64, on a local nginx
+ ```
+ The tests use a temporary directory in the worktree and a local in-process HTTP server, not a system service.
+ `portal/nginx_check.sh` makes only a throwaway local self-signed test certificate and may be run.
+@@ -150,7 +198,9 @@ Delete a visit, including gzip files, without stopping the service:
+ ```sh
+ sudo -u zptel /usr/bin/python3 -I /var/www/zepleron/portal/server/tel.py sil 00000000000000000000000000000000
+ ```
+-Output is `removed_packets changed_files`. No match is success (exit 0); a bad pid is exit 2. Delete the test visit
++Output is `removed_packets changed_files`. No match is success (exit 0); a bad pid is exit 2. **Exit 1 = the deletion is
++not complete**: a file named on stderr could not be read and may still hold the visit. Do not tell the player it is done; look at the
++file (delete the whole day if it cannot be repaired) and run `sil` again. Delete the test visit
+ after checks. A live client can send new packets with that pid after deletion; turn off diagnostics first.
+ Run maintenance manually with `sudo -u zptel /usr/bin/python3 -I /var/www/zepleron/portal/server/tel.py bakim`.
+ Its output is `compressed_days deleted_files removed_temps`.
+@@ -171,7 +221,8 @@ stopping the timer. Do not change olay or delete its data.
+ - Local replay acceptance (2026-12-23, client encoder -> tel.py -> stored file -> Capy `tools/replay.mjs`, same verdict as
+   replaying the originals): current client recordings (T206, T212) 116 of 116 runs, its 22 raw packets stored without a lost field;
+   22 Dec recordings 95 of 95 runs, with `live`, `path` and `reason` filled in on both sides, because that older build did not
+-  record them (as they are, v1.1 answers 400). The 100-level bot recording/replay run remains required before release.
++  record them (as they are: 1235 events sent, 428 stored, 807 dropped and
++  counted as `missing`). The 100-level bot recording/replay run remains required before release.
+   Unit tests here validate packet transport, not game replay correctness.
+ 
+ ## Contract interpretations
+@@ -189,6 +240,6 @@ stopping the timer. Do not change olay or delete its data.
+ - The common frozen table groups pause/resume/ui with `id?`; the task explicitly gives `id?` only for ui.
+   This implementation follows the task and drops id from pause/resume. The five-error client limit is a
+   client rule, not a separate server quota.
+-- Directory units are decimal MB/GB. Retention uses the date in the filename and keeps the exact 90-day border.
++- Directory units are decimal MB/GB. Retention uses the date in the filename; 90 days old is deleted, 89 kept.
+   Integer-valued floats are still floats and cannot fill integer fields. Optional null is absent; optional
+   empty tokens are absent; required `error.at` must be nonempty.
+diff --git a/portal/server/tel.py b/portal/server/tel.py
+index 20efc53b..f1037c68 100644
+--- a/portal/server/tel.py
++++ b/portal/server/tel.py
+@@ -18,6 +18,7 @@ import sys
+ import tempfile
+ import threading
+ import time
++import zlib
+ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+ from urllib.parse import parse_qs, urlsplit
+ 
+@@ -34,6 +35,10 @@ MAX_DAY_BYTES = int(os.environ.get('TEL_MAX_DAY_BYTES', '100000000'))
+ MAX_DIR_BYTES = int(os.environ.get('TEL_MAX_DIR_BYTES', '2000000000'))
+ TR = dt.timezone(dt.timedelta(hours=3))
+ DAY_FILE = re.compile(r'([0-9]{4}-[0-9]{2}-[0-9]{2})\.jsonl(\.gz)?')
++RET_FILE = re.compile(r'([0-9]{4}-[0-9]{2}-[0-9]{2})\.ret\.json')
++REASONS = ('shape', 'unknown', 'size', 'missing', 'type', 'length')
++RET_FIELDS = ('g', 'build', 'e', 'neden')
++RET_OTHER = ('other',) * 4
+ PID = re.compile(r'[0-9a-f]{32}')
+ 
+ 
+@@ -189,26 +194,41 @@ def validate(raw):
+             fail()
+         if len(events) > 50:
+             return 413, None
+-        result = []
++        result, rejected = [], []
+         for event in events:
+-            if len(json.dumps(event, ensure_ascii=False, separators=(',', ':'), allow_nan=False).encode('utf-8')) > 5120:
+-                return 413, None
++            name, reason = 'unknown', None
+             if type(event) is not dict or type(event.get('e')) is not str:
+-                fail()
+-            name = event['e']
+-            schema = GAMES[out['g']].get(name)
+-            if schema is None:
+-                fail()
+-            fields = dict(schema['fields'])
+-            for conditions, required in schema.get('requires', ()):
+-                if all(check(event.get(key)) for key, check in conditions.items()):
+-                    for key in required:
+-                        fields[key] = fields.pop(key + '?', fields.get(key))
+-            cleaned = clean(event, {'e': choice(name), 't': integer(0, 604800000), **fields})
+-            for key, partner in schema.get('same_length', ()):
+-                if key in cleaned and (partner not in cleaned or len(cleaned[key]) != len(cleaned[partner])):
+-                    fail()
+-            result.append(cleaned)
++                reason = REASONS[0]
++            elif event['e'] not in GAMES[out['g']]:
++                reason = REASONS[1]
++            else:
++                name = next(n for n in GAMES[out['g']] if n == event['e'])
++                schema = GAMES[out['g']][name]
++                fields = {'t': integer(0, 604800000), **schema['fields']}
++                for conditions, required in schema.get('requires', ()):
++                    if all(check(event.get(key)) for key, check in conditions.items()):
++                        for key in required:
++                            fields[key] = fields.pop(key + '?', fields.get(key))
++                if len(json.dumps(event, ensure_ascii=False, separators=(',', ':'), allow_nan=False)
++                       .encode('utf-8', 'surrogatepass')) > 5120:   # a lone surrogate costs its event, not the packet
++                    reason = REASONS[2]
++                elif any(event.get(key) in (None, '') for key in fields if not key.endswith('?')):
++                    reason = REASONS[3]
++                else:
++                    try:
++                        cleaned = {'e': name, **clean(event, fields)}
++                    except ValueError:
++                        reason = REASONS[4]
++                    else:
++                        if any(key in cleaned and (partner not in cleaned or len(cleaned[key]) != len(cleaned[partner]))
++                               for key, partner in schema.get('same_length', ())):
++                            reason = REASONS[5]
++            if reason:
++                rejected.append((name, reason))
++            else:
++                result.append(cleaned)
++        if rejected:
++            out['_ret'] = rejected
+         out.update({k: tag(obj.get(k)) for k in ('src', 'med', 'camp')})
+         out['src'] = out['src'] or 'direct'
+         out['ev'] = result
+@@ -240,10 +260,14 @@ def file_lock(name, timeout=None):
+         os.close(fd)
+ 
+ 
+-def day_files():
++def day_files(include_ret=False):
+     for path in sorted(TEL_DIR.iterdir()):
+-        match = DAY_FILE.fullmatch(path.name)
+-        if match and stat.S_ISREG(path.lstat().st_mode):
++        match = DAY_FILE.fullmatch(path.name) or (RET_FILE.fullmatch(path.name) if include_ret else None)
++        try:
++            info = path.lstat()
++        except FileNotFoundError:
++            continue
++        if match and stat.S_ISREG(info.st_mode):
+             try:
+                 date = dt.date.fromisoformat(match[1])
+             except ValueError:
+@@ -277,6 +301,13 @@ def repair(f):
+     f.seek(0)
+ 
+ 
++def warning(message):
++    try:
++        print('tel: warning: ' + message, file=sys.stderr)
++    except Exception:
++        pass  # Diagnostics must never change a successful append's response.
++
++
+ class Store:
+     def __init__(self):
+         prepare()
+@@ -285,13 +316,83 @@ class Store:
+         self.minute = None
+         self.n_day = self.n_min = 0
+         self.pids = collections.OrderedDict()
++        self.day_warning = 0
++        self.dir_warning = False
++        self.ret = collections.Counter()
++        self.ret_pending = {}
++        self.ret_warned = False
+         self.scan()
+ 
+     def scan(self):
+-        self.bytes = sum(p.stat().st_size for p in TEL_DIR.iterdir() if stat.S_ISREG(p.lstat().st_mode))
++        self.bytes = 0
++        for path in TEL_DIR.iterdir():
++            try:
++                info = path.lstat()
++            except FileNotFoundError:
++                continue
++            if stat.S_ISREG(info.st_mode):
++                self.bytes += info.st_size
++        if self.bytes / MAX_DIR_BYTES < 0.8:
++            self.dir_warning = False
+         self.scanned = time.monotonic()
+ 
++    def load_ret(self, day):
++        try:
++            with open_raw(TEL_DIR / (day + '.ret.json')) as f:
++                rows = loads(f.read())['ret']
++            if type(rows) is not list:
++                raise ValueError('counter')
++            counts = collections.Counter()
++            for row in rows:
++                key = tuple(row[k] for k in RET_FIELDS)
++                if (not all(type(v) is str for v in key) or type(row['n']) is not int
++                        or row['n'] < 1 or key in counts):
++                    raise ValueError('counter')
++                counts[key] = row['n']
++            if len(counts.keys() - {RET_OTHER}) > 100:
++                raise ValueError('counter')
++            self.ret = counts
++        except FileNotFoundError:
++            self.ret = collections.Counter()
++        except (OSError, ValueError, TypeError, KeyError, RecursionError):
++            warning('cannot read rejection counter')
++            self.ret = collections.Counter()
++
++    def write_ret(self, only_day=None):
++        for day, counts in list(self.ret_pending.items()):
++            if only_day is not None and day != only_day:
++                continue
++            path = TEL_DIR / (day + '.ret.json')
++            temp = TEL_DIR / '.ret.tmp'
++            try:
++                line = (json.dumps({'ret': [dict(zip(RET_FIELDS, key), n=n)
++                                           for key, n in sorted(counts.items())]},
++                                   separators=(',', ':')) + '\n').encode('ascii')
++                try:
++                    old_size = path.lstat().st_size
++                except FileNotFoundError:
++                    old_size = 0
++                with open_raw(temp, os.O_CREAT | os.O_RDWR) as f:
++                    os.fchmod(f.fileno(), 0o640)
++                    temp_size = os.fstat(f.fileno()).st_size
++                    try:
++                        f.truncate(0)
++                        if os.write(f.fileno(), line) != len(line):
++                            raise OSError('short write')
++                        os.fsync(f.fileno())
++                    finally:
++                        self.bytes += os.fstat(f.fileno()).st_size - temp_size
++                os.replace(temp, path)
++                self.bytes -= old_size
++                del self.ret_pending[day]
++            except OSError:
++                if not self.ret_warned:
++                    warning('cannot write rejection counter')
++                    self.ret_warned = True
++
+     def append(self, packet):
++        packet = dict(packet)
++        rejected = packet.pop('_ret', ())
+         deadline = time.monotonic() + 2
+         if not self.lock.acquire(timeout=2):
+             return 503
+@@ -303,6 +404,8 @@ class Store:
+                 with open_raw(TEL_DIR / (day + '.jsonl'), os.O_CREAT | os.O_RDWR) as f:
+                     os.fchmod(f.fileno(), 0o640)
+                     if self.day != day:
++                        self.write_ret()
++                        self.load_ret(day)
+                         repair(f)
+                         self.n_day = 0
+                         while True:
+@@ -311,6 +414,7 @@ class Store:
+                                 break
+                             self.n_day += block.count(b'\n')
+                         self.day = day
++                        self.day_warning = 0
+                         self.scan()
+                     if self.minute != minute:
+                         self.minute, self.n_min = minute, 0
+@@ -328,8 +432,9 @@ class Store:
+                     if (self.n_min >= MAX_MIN or self.n_day >= MAX_DAY or pn >= PID_MIN or total >= PID_TOTAL
+                             or size + len(line) > MAX_DAY_BYTES or self.bytes + len(line) > MAX_DIR_BYTES):
+                         return 429
++                    line = line if packet['ev'] else b''
+                     try:
+-                        if os.write(f.fileno(), line) != len(line):
++                        if line and os.write(f.fileno(), line) != len(line):
+                             raise OSError('short write')
+                     except OSError:
+                         f.truncate(size)
+@@ -337,6 +442,26 @@ class Store:
+                     self.n_min += 1
+                     self.n_day += 1
+                     self.bytes += len(line)
++                    for name, reason in rejected:
++                        build = packet['build'] if pid not in packet['build'] else 'other'
++                        key = (packet['g'], build, name, reason)
++                        if key not in self.ret and len(self.ret.keys() - {RET_OTHER}) >= 100:
++                            key = RET_OTHER
++                        self.ret[key] += 1
++                    if rejected:
++                        self.ret_pending[day] = self.ret
++                    self.write_ret(day)
++                    ratio = max(self.n_day / MAX_DAY, (size + len(line)) / MAX_DAY_BYTES)
++                    level = 80 if ratio >= 0.8 else 50 if ratio >= 0.5 else 0
++                    if level > self.day_warning:
++                        self.day_warning = level
++                        warning(f'day quota {level}% used ({day})')
++                    if self.bytes / MAX_DIR_BYTES >= 0.8:
++                        if not self.dir_warning:
++                            self.dir_warning = True
++                            warning('directory quota 80% used')
++                    else:
++                        self.dir_warning = False
+                     self.pids[pid] = (minute, pn + 1, total + 1)
+                     while len(self.pids) > PID_TABLE:
+                         self.pids.popitem(last=False)
+@@ -421,6 +546,13 @@ class Handler(BaseHTTPRequestHandler):
+         except ValueError:
+             return self.reply(400)
+         path = TEL_DIR / (dates[0] + '.jsonl')
++        try:
++            with open_raw(TEL_DIR / (dates[0] + '.ret.json')) as counter:
++                ret_line = counter.read()
++        except FileNotFoundError:
++            ret_line = b''
++        except OSError:
++            return self.reply(503)
+         try:
+             try:
+                 f = open_raw(path)
+@@ -429,10 +561,19 @@ class Handler(BaseHTTPRequestHandler):
+                 f = open_raw(path.with_suffix('.jsonl.gz'))
+                 compressed = True
+         except FileNotFoundError:
+-            return self.reply(404)
++            if not ret_line:
++                return self.reply(404)
++            self.send_response(200)
++            self.send_header('Content-Type', 'application/x-ndjson')
++            self.send_header('Content-Length', str(len(ret_line)))
++            self.send_header('Cache-Control', 'no-store')
++            self.end_headers()
++            self.wfile.write(ret_line)
++            return
+         except OSError:
+             return self.reply(503)
+         with f:
++            started = False
+             try:
+                 size = os.fstat(f.fileno()).st_size
+                 if compressed:
+@@ -441,19 +582,29 @@ class Handler(BaseHTTPRequestHandler):
+                     f.seek(0)
+                 with contextlib.ExitStack() as stack:
+                     stream = stack.enter_context(gzip.GzipFile(fileobj=f)) if compressed else f
++                    block = stream.read(min(size, 65536) or 1) if compressed or size else b''
++                    if not size and block:
++                        raise ValueError('gzip length mismatch')
+                     self.send_response(200)
++                    started = True
+                     self.send_header('Content-Type', 'application/x-ndjson')
+-                    self.send_header('Content-Length', str(size))
++                    self.send_header('Content-Length', str(size + len(ret_line)))
+                     self.send_header('Cache-Control', 'no-store')
+                     self.end_headers()
+-                    while size:
+-                        block = stream.read(min(size, 65536))
+-                        if not block:
+-                            break
+-                        self.wfile.write(block)
++                    while block:
+                         size -= len(block)
+-            except (OSError, EOFError, struct.error):
++                        # Probe gzip EOF even at the advertised length: this checks
++                        # CRC/ISIZE before releasing the last buffered block.
++                        ahead = stream.read(min(size, 65536)) if size else (stream.read(1) if compressed else b'')
++                        if not size and ahead:
++                            raise ValueError('gzip length mismatch')
++                        self.wfile.write(block)
++                        block = ahead if size else b''
++                    self.wfile.write(ret_line)
++            except (OSError, EOFError, ValueError, struct.error, zlib.error):
+                 self.close_connection = True
++                if not started:
++                    self.reply(503)
+ 
+ 
+ def sync_dir():
+@@ -508,7 +659,7 @@ def erase_file(path, pid):
+                     item = json.loads(line)
+                     match = type(item) is dict and item.get('pid') == pid
+                 except (ValueError, RecursionError):
+-                    match = False
++                    match = pid.encode() in line   # damaged line that still names the visit: gone too
+                 if match:
+                     removed += 1
+                 else:
+@@ -523,58 +674,78 @@ def erase_file(path, pid):
+     return removed
+ 
+ 
++def remove_stale():
++    stale = 0
++    for path in TEL_DIR.glob('.tmp-*'):
++        try:
++            if stat.S_ISREG(path.lstat().st_mode):
++                path.unlink()
++                stale += 1
++        except FileNotFoundError:
++            continue
++    return stale
++
++
+ def sil(pid):
+     prepare()
+-    removed = files = 0
++    removed = files = failed = 0
+     with file_lock('.bakim.kilit'):
++        remove_stale()
+         for path, date in day_files():
+-            with file_lock('.kilit'):
+-                past = date < now().date()
+-                if not past:
++            try:
++                with file_lock('.kilit'):
++                    past = date < now().date()
++                    if not past:
++                        count = erase_file(path, pid)
++                if past:
+                     count = erase_file(path, pid)
+-            if past:
+-                count = erase_file(path, pid)
+-            removed += count
+-            files += bool(count)
++                removed += count
++                files += bool(count)
++            except (OSError, EOFError, ValueError, zlib.error):
++                print(f'tel: failed: {path.name}', file=sys.stderr)
++                failed = 1
+     print(f'{removed} {files}')
++    return failed
+ 
+ 
+ def bakim():
+     prepare()
+-    zipped = deleted = stale = 0
++    zipped = deleted = failed = 0
+     with file_lock('.bakim.kilit'):
+-        for path in TEL_DIR.glob('.tmp-*'):
+-            if stat.S_ISREG(path.lstat().st_mode):
+-                path.unlink()
+-                stale += 1
++        stale = remove_stale()
+         with file_lock('.kilit'):
+             today = now().date()
+-        for path, date in list(day_files()):
+-            if (today - date).days > 90:
++        for path, date in list(day_files(include_ret=True)):
++            try:
++                if (today - date).days >= 90:
++                    path.unlink()
++                    deleted += 1
++                    continue
++                if date >= today or path.suffix in ('.gz', '.json'):
++                    continue
++                dest = path.with_suffix('.jsonl.gz')
++                if dest.is_symlink():
++                    continue
++                with temporary() as temp:
++                    with writer(temp, True) as out:
++                        for source in ([dest] if dest.exists() else []) + [path]:
++                            with reader(source) as inp:
++                                while True:
++                                    block = inp.read(65536)
++                                    if not block:
++                                        break
++                                    out.write(block)
++                    os.replace(temp, dest)
++                sync_dir()
+                 path.unlink()
+-                deleted += 1
+-                continue
+-            if date >= today or path.suffix == '.gz':
+-                continue
+-            dest = path.with_suffix('.jsonl.gz')
+-            if dest.is_symlink():
+-                continue
+-            with temporary() as temp:
+-                with writer(temp, True) as out:
+-                    for source in ([dest] if dest.exists() else []) + [path]:
+-                        with reader(source) as inp:
+-                            while True:
+-                                block = inp.read(65536)
+-                                if not block:
+-                                    break
+-                                out.write(block)
+-                os.replace(temp, dest)
+-            sync_dir()
+-            path.unlink()
+-            sync_dir()
+-            zipped += 1
++                sync_dir()
++                zipped += 1
++            except (OSError, EOFError, ValueError, zlib.error):
++                print(f'tel: failed: {path.name}', file=sys.stderr)
++                failed = 1
+         sync_dir()
+     print(f'{zipped} {deleted} {stale}')
++    return failed
+ 
+ 
+ def main():
+@@ -585,9 +756,9 @@ def main():
+         server.store = store
+         server.serve_forever()
+     elif len(args) == 2 and args[0] == 'sil' and PID.fullmatch(args[1]):
+-        sil(args[1])
++        return sil(args[1])
+     elif args == ['bakim']:
+-        bakim()
++        return bakim()
+     else:
+         return 2
+     return 0
+@@ -596,6 +767,6 @@ def main():
+ if __name__ == '__main__':
+     try:
+         sys.exit(main())
+-    except (OSError, ValueError, EOFError):
++    except (OSError, ValueError, EOFError, zlib.error):
+         print('tel: operation failed', file=sys.stderr)
+         sys.exit(1)
+diff --git a/portal/server/test_tel.py b/portal/server/test_tel.py
+index 254f8aee..a757953f 100644
+--- a/portal/server/test_tel.py
++++ b/portal/server/test_tel.py
+@@ -16,6 +16,8 @@ import tempfile
+ import threading
+ import time
+ import unittest
++import struct
++import zlib
+ from unittest.mock import patch
+ 
+ import tel
+@@ -81,6 +83,16 @@ class TelemetryTests(unittest.TestCase):
+         self.assertEqual(result[0], status, result)
+         return result
+ 
++    def dropped(self, obj):
++        before = self.path.read_bytes() if self.path.exists() else b''
++        with patch.object(tel, 'PID_MIN', 10000), patch.object(tel, 'MAX_MIN', 10000):
++            self.post(obj)
++        self.assertEqual(self.path.read_bytes(), before)
++        self.store.pids.clear()
++
++    def counter(self, day='2026-12-23'):
++        return self.directory / (day + '.ret.json')
++
+     def raw(self, headers, body=b''):
+         with socket.create_connection(self.server.server_address, timeout=4) as sock:
+             sock.sendall(b'POST /api/tel/v1 HTTP/1.0\r\n' + headers + b'\r\n\r\n' + body)
+@@ -130,15 +142,16 @@ class TelemetryTests(unittest.TestCase):
+         self.post(obj)
+         obj['ev'].append(obj['ev'][0])
+         self.post(obj, 413)
+-        obj['ev'] = []
+-        self.post(obj, 400)
++        for invalid in ([], None, {}, 'events'):
++            obj['ev'] = invalid
++            self.post(obj, 400)
+         event = dict(e='hidden', t=0, a=1, unknown='')
+         event['unknown'] = 'é' * ((5120 - len(encode(event))) // 2)
+         event['unknown'] += 'x' * (5120 - len(encode(event)))
+         self.assertEqual(len(encode(event)), 5120)
+         self.post(packet(event))
+         event['unknown'] += 'x'
+-        self.post(packet(event), 413)
++        self.dropped(packet(event))
+         event['unknown'] = 'é' * 1000
+         self.post(packet(event))
+ 
+@@ -167,7 +180,7 @@ class TelemetryTests(unittest.TestCase):
+             self.post(obj, 400)
+         for event in ({'e': 'x_custom', 't': 0}, {'e': 'other', 't': 0}, {'e': [], 't': 0},
+                       {'e': 'hidden', 't': 604800001, 'a': 1}, {'e': 'hidden', 't': True, 'a': 1}):
+-            self.post(packet(event), 400)
++            self.dropped(packet(event))
+ 
+     def test_all_event_tables(self):
+         examples = [dict(e='session_start', vw=0, vh=20000, input='touch'),
+@@ -195,10 +208,10 @@ class TelemetryTests(unittest.TestCase):
+                                 bad.pop(field, None)
+                             else:
+                                 bad[field] = value
+-                            self.post(packet(bad), 400)
+-        self.post(packet(dict(e='error', t=0, kind='Error', at='')), 400)
++                            self.dropped(packet(bad))
++        self.dropped(packet(dict(e='error', t=0, kind='Error', at='')))
+         for at in ('a/b.js:1', 'a?x', 'a b', 'a:1234567890', 'a:1:2:3'):
+-            self.post(packet(dict(e='error', t=0, kind='Error', at=at)), 400)
++            self.dropped(packet(dict(e='error', t=0, kind='Error', at=at)))
+ 
+     def test_optional_and_move_ranges(self):
+         event = dict(e='move', t=0, a=1, i=1, k='blast', p=1, ok=True, result='blast', path=[0], gone=[], asked=0)
+@@ -210,16 +223,16 @@ class TelemetryTests(unittest.TestCase):
+         for key, values in bad.items():
+             for value in values:
+                 with self.subTest(key=key, value=str(value)[:40]):
+-                    self.post(packet(dict(event, **{key: value})), 400)
++                    self.dropped(packet(dict(event, **{key: value})))
+         self.post(packet(dict(event, reason='', h='', pt=None)))
+         row = self.rows()[-1]['ev'][0]
+         self.assertNotIn('reason', row)
+         self.assertEqual(row['path'], [0])
+         for ev in (dict(e='session_end', t=0, ms=True), dict(e='level_start', t=0, a=1, lv=1, collide=1),
+                    dict(e='session_end', t=0, ms=-1), dict(e='pause', t=0, why=3)):
+-            self.post(packet(ev), 400)
++            self.dropped(packet(ev))
+ 
+-    def test_conditional_requirements_reject_entire_packet(self):
++    def test_conditional_requirements_drop_only_event(self):
+         cases = [
+             (dict(k='turn', ok=True, result='turned', path=[0], gone=[], to=0), ('path', 'gone', 'to')),
+             (dict(k='pull', ok=True, result='pulled', dir=0, gone=[]), ('dir', 'gone')),
+@@ -231,8 +244,8 @@ class TelemetryTests(unittest.TestCase):
+         ]
+         for fields, required in cases:
+             event = dict(e='move', t=0, a=1, i=1, p=0, **fields)
+-            self.post(packet(event))
+-            before = self.path.read_bytes()
++            with patch.object(tel, 'PID_MIN', 10000):
++                self.post(packet(event))
+             for key in required:
+                 for value in ('missing', None, ''):
+                     with self.subTest(k=event['k'], ok=event['ok'], result=event['result'], key=key, value=value):
+@@ -243,15 +256,17 @@ class TelemetryTests(unittest.TestCase):
+                             bad[key] = value
+                         obj = packet()
+                         obj['ev'].append(bad)
+-                        self.post(obj, 400)
+-                        self.assertEqual(self.path.read_bytes(), before)
++                        with patch.object(tel, 'PID_MIN', 10000):
++                            self.post(obj)
++                        self.assertEqual(self.rows()[-1]['ev'], packet()['ev'])
+         for k in ('turn', 'pull'):
++            self.store.pids.clear()
+             self.post(packet(dict(e='move', t=0, a=1, i=1, p=0, k=k, ok=False, result='short')))
+ 
+     def test_pt_requires_matching_path(self):
+         base = dict(e='move', t=0, a=1, i=1, p=0, k='pull', ok=True, result='pulled', dir=1, gone=[])
+         for fields in (dict(pt=[]), dict(pt=[0]), dict(pt=[0], path=[0, 1]), dict(pt=[], path=[0])):
+-            self.post(packet(dict(base, **fields)), 400)
++            self.dropped(packet(dict(base, **fields)))
+         self.post(packet(dict(base, path=[0, 1], pt=[0, 10])))
+ 
+     def test_real_record_stored_unchanged(self):
+@@ -332,6 +347,73 @@ class TelemetryTests(unittest.TestCase):
+             self.post(packet(), 429)
+         self.assertGreaterEqual(self.store.bytes, 1000 + size * 2)
+ 
++    def test_quota_warning_levels_and_new_day(self):
++        with patch.object(tel, 'MAX_DAY', 10), contextlib.redirect_stderr(io.StringIO()) as err:
++            for day in (STAMP, STAMP + dt.timedelta(days=1)):
++                with patch.object(tel, 'now', return_value=day):
++                    for _ in range(10):
++                        self.post(packet(ip='192.0.2.23'))
++                    self.post(packet(), 429)
++            self.assertEqual(err.getvalue().splitlines(), [
++                f'tel: warning: day quota {level}% used ({day})'
++                for day in ('2026-12-23', '2026-12-24') for level in (50, 80)])
++            self.assertNotIn(PID, err.getvalue())
++            self.assertNotIn('192.0.2.23', err.getvalue())
++
++    def test_quota_warning_byte_jump_and_broken_stderr(self):
++        self.post(packet())
++        size = self.path.stat().st_size
++        self.path.unlink()
++        self.server.store = tel.Store()
++        with patch.object(tel, 'MAX_DAY_BYTES', int(size * 1.2)), contextlib.redirect_stderr(io.StringIO()) as err:
++            self.post(packet())
++            self.post(packet(), 429)
++        self.assertEqual(err.getvalue(), 'tel: warning: day quota 80% used (2026-12-23)\n')
++        for error in (OSError('broken'), ValueError('closed')):
++            self.path.unlink()
++            self.server.store = tel.Store()
++            with patch.object(tel, 'MAX_DAY', 1), patch.object(tel, 'MAX_DIR_BYTES', int(size * 1.2)):
++                with patch.object(tel.sys, 'stderr') as stderr:
++                    stderr.write.side_effect = error
++                    self.post(packet())
++                    self.assertTrue(stderr.write.called)
++
++    def test_directory_warning_rearms_after_scan(self):
++        self.post(packet())
++        size = self.path.stat().st_size
++        extra = self.directory / 'extra'
++        extra.write_bytes(b'x' * (size * 7))
++        with patch.object(tel, 'MAX_DIR_BYTES', size * 12), contextlib.redirect_stderr(io.StringIO()) as err:
++            self.store.scan()
++            for _ in range(3):
++                self.post(packet())
++            self.assertEqual(len(err.getvalue().splitlines()), 1)
++            extra.unlink()
++            self.store.scan()  # Below 80%, re-arm before the next append.
++            extra.write_bytes(b'x' * (size * 6))
++            self.store.scan()
++            self.post(packet())
++        self.assertEqual(err.getvalue().splitlines(), ['tel: warning: directory quota 80% used'] * 2)
++
++    def test_scan_vanishing_entry_and_single_lstat(self):
++        self.post(packet())
++        vanished = self.directory / '2026-12-22.jsonl'
++        vanished.write_bytes(b'x')
++        original = Path.lstat
++        calls = []
++        def lstat(path):
++            calls.append(path)
++            if path == vanished:
++                raise FileNotFoundError(path)
++            return original(path)
++        self.store.scanned -= 61
++        with patch.object(Path, 'lstat', lstat), patch.object(Path, 'stat', side_effect=AssertionError('extra stat')):
++            self.post(packet())
++        self.assertEqual(calls.count(self.path), 1)
++        self.assertEqual(calls.count(vanished), 1)
++        with patch.object(Path, 'lstat', lstat):
++            self.assertEqual(list(tel.day_files()), [(self.path, STAMP.date())])
++
+     def test_short_write_and_oserror_rollback(self):
+         self.post(packet())
+         before = self.path.read_bytes()
+@@ -396,6 +478,39 @@ class TelemetryTests(unittest.TestCase):
+         self.assertTrue(reads)
+         self.assertTrue(all(0 < size <= 65536 for size in reads))
+ 
++    def test_export_corruption(self):
++        self.counter().write_bytes(b'{"ret":[]}\n')
++        data = b'x' * (65536 * 4)
++        good = gzip.compress(data, mtime=0)
++        bad_crc = good[:-8] + bytes([good[-8] ^ 1]) + good[-7:]
++        # A valid first gzip member followed by an invalid deflate block (BTYPE=3).
++        bad_deflate = good + good[:10] + b'\x07' + struct.pack('<II', 0, len(data) + 100)
++        with self.assertRaises(zlib.error):
++            gzip.decompress(bad_deflate)
++        gz = self.path.with_suffix('.jsonl.gz')
++        for content, status in ((b'garbage header' + struct.pack('<I', 100), 503),
++                                (b'garbage header' + struct.pack('<I', 0), 503),
++                                (bad_crc, 200), (bad_deflate, 200)):
++            with self.subTest(status=status, length=len(content)):
++                gz.write_bytes(content)
++                conn = http.client.HTTPConnection(*self.server.server_address, timeout=4)
++                try:
++                    with patch.object(self.server, 'handle_error') as errors:
++                        conn.request('GET', '/api/tel/v1/export?gun=2026-12-23',
++                                     headers={'Authorization': 'Bearer test-only'})
++                        response = conn.getresponse()
++                        self.assertEqual(response.status, status)
++                        if status == 503:
++                            response.read()
++                        else:
++                            with self.assertRaises(http.client.IncompleteRead) as caught:
++                                response.read()
++                            self.assertGreater(len(caught.exception.partial), 0)
++                            self.assertLess(len(caught.exception.partial), int(response.getheader('Content-Length')))
++                        errors.assert_not_called()
++                finally:
++                    conn.close()
++
+     def test_export_snapshot_length(self):
+         self.post(packet())
+         before = self.path.read_bytes()
+@@ -444,6 +559,76 @@ class TelemetryTests(unittest.TestCase):
+             tel.sil(PID)
+         self.assertEqual(output.getvalue(), '0 0\n')
+ 
++    def test_sil_removes_stale_regular_files_under_lock(self):
++        stale = self.directory / '.tmp-crash'
++        stale.write_bytes(encode(packet()))
++        link = self.directory / '.tmp-link'
++        link.symlink_to(self.path)
++        folder = self.directory / '.tmp-folder'
++        folder.mkdir()
++        original = tel.file_lock
++        held = []
++        @contextlib.contextmanager
++        def lock(name, timeout=None):
++            with original(name, timeout):
++                held.append(name)
++                try:
++                    yield
++                finally:
++                    held.pop()
++        unlink = Path.unlink
++        def checked_unlink(path, *args, **kwargs):
++            if path == stale:
++                self.assertIn('.bakim.kilit', held)
++            return unlink(path, *args, **kwargs)
++        with patch.object(tel, 'file_lock', lock), patch.object(Path, 'unlink', checked_unlink):
++            with contextlib.redirect_stdout(io.StringIO()) as out:
++                self.assertEqual(tel.sil(PID), 0)
++        self.assertEqual(out.getvalue(), '0 0\n')
++        self.assertFalse(stale.exists())
++        self.assertTrue(link.is_symlink())
++        self.assertTrue(folder.is_dir())
++
++    def test_cli_corrupt_middle_day_continues(self):
++        raw = encode(packet()) + b'\n'
++        good = gzip.compress(raw, mtime=0)
++        deflate = good[:10] + b'\x07' + good[-8:]
++        for command in ('sil', 'bakim'):
++            for content, exception in ((b'garbage header', OSError), (good[:-5], EOFError), (deflate, zlib.error)):
++                with self.subTest(command=command, exception=exception):
++                    with self.assertRaises(exception):
++                        gzip.decompress(content)
++                    days = [self.directory / f'2026-12-{day}.jsonl' for day in (20, 21, 22)]
++                    for path in days:
++                        path.write_bytes(raw)
++                        path.with_suffix('.jsonl.gz').unlink(missing_ok=True)
++                    corrupt = days[1].with_suffix('.jsonl.gz')
++                    corrupt.write_bytes(content)
++                    if command == 'sil':
++                        days[1].unlink()
++                    args = ['tel.py', command] + ([PID] if command == 'sil' else [])
++                    with patch.object(sys, 'argv', args), contextlib.redirect_stdout(io.StringIO()) as out, contextlib.redirect_stderr(io.StringIO()) as err:
++                        self.assertEqual(tel.main(), 1)
++                    failed = corrupt if command == 'sil' else days[1]
++                    self.assertEqual(err.getvalue(), f'tel: failed: {failed.name}\n')
++                    self.assertEqual(out.getvalue(), '2 2\n' if command == 'sil' else '2 0 0\n')
++                    self.assertEqual(corrupt.read_bytes(), content)
++                    for path in (days[0], days[2]):
++                        self.assertFalse(path.exists())
++                        if command == 'bakim':
++                            self.assertEqual(gzip.decompress(path.with_suffix('.jsonl.gz').read_bytes()), raw)
++                    if command == 'bakim':
++                        self.assertEqual(days[1].read_bytes(), raw)
++                    self.assertFalse(list(self.directory.glob('.tmp-*')))
++
++    def test_bakim_deletes_expired_corrupt_without_reading(self):
++        expired = self.directory / f'{STAMP.date() - dt.timedelta(days=90)}.jsonl.gz'
++        expired.write_bytes(b'corrupt')
++        with patch.object(tel, 'reader', side_effect=AssertionError('read expired')), contextlib.redirect_stdout(io.StringIO()) as out:
++            self.assertEqual(tel.bakim(), 0)
++        self.assertFalse(expired.exists())
++        self.assertEqual(out.getvalue(), '0 1 0\n')
++
+     def test_sil_with_concurrent_service(self):
+         self.post(packet())
+         other = packet()
+@@ -500,9 +685,9 @@ class TelemetryTests(unittest.TestCase):
+         past.write_bytes(raw)
+         gz = past.with_suffix('.jsonl.gz')
+         gz.write_bytes(gzip.compress(raw, mtime=0))
+-        border = self.directory / f'{today - dt.timedelta(days=90)}.jsonl'
++        border = self.directory / f'{today - dt.timedelta(days=89)}.jsonl'
+         border.write_bytes(raw)
+-        expired = self.directory / f'{today - dt.timedelta(days=91)}.jsonl.gz'
++        expired = self.directory / f'{today - dt.timedelta(days=90)}.jsonl.gz'
+         expired.write_bytes(gzip.compress(raw, mtime=0))
+         os.utime(expired, None)
+         self.path.write_bytes(raw)
+@@ -548,7 +733,7 @@ class TelemetryTests(unittest.TestCase):
+         for name, fields, key, invalid in cases:
+             for value in invalid:
+                 with self.subTest(name=name, key=key, value=value):
+-                    self.post(packet(dict(e=name, t=0, **dict(fields, **{key: value}))), 400)
++                    self.dropped(packet(dict(e=name, t=0, **dict(fields, **{key: value}))))
+         self.post(packet(dict(e='miss', t=0, a=1, x=0, y=0)))
+         self.post(packet(dict(e='move', t=604800000, a=100000, i=1, k='pull', p=10000,
+                               ok=True, result='pulled', dir=1, path=[0] * 201, pt=[0] * 201, gone=list(range(64)))))
+@@ -557,8 +742,10 @@ class TelemetryTests(unittest.TestCase):
+         raw = encode(packet()) + b'\n'
+         self.path.write_bytes(raw)
+         with patch.object(tel.os, 'fsync', side_effect=OSError('disk')):
+-            with self.assertRaises(OSError):
+-                tel.sil(PID)
++            with contextlib.redirect_stdout(io.StringIO()) as out, contextlib.redirect_stderr(io.StringIO()) as err:
++                self.assertEqual(tel.sil(PID), 1)
++            self.assertEqual(out.getvalue(), '0 0\n')
++            self.assertEqual(err.getvalue(), f'tel: failed: {self.path.name}\n')
+         self.assertEqual(self.path.read_bytes(), raw)
+         self.assertFalse(list(self.directory.glob('.tmp-*')))
+ 
+@@ -574,6 +761,176 @@ class TelemetryTests(unittest.TestCase):
+         self.assertFalse(self.path.exists())
+         self.assertTrue((self.directory / '2026-12-24.jsonl').exists())
+ 
++    def test_sil_removes_damaged_line_naming_the_visit(self):
++        keep = b'{"torn":\n' + encode(dict(packet(), pid=OTHER)) + b'\n'
++        self.path.write_bytes(b'{"pid":"' + PID.encode() + b'","ev":[\n' + keep)
++        with contextlib.redirect_stdout(io.StringIO()) as out:
++            self.assertEqual(tel.sil(PID), 0)
++        self.assertEqual((out.getvalue(), self.path.read_bytes()), ('1 1\n', keep))
++
++    def test_rejection_reasons_order_and_privacy(self):
++        move = dict(e='move', t=0, a=1, i=1, p=0, k='pull', ok=True,
++                    result='pulled', dir=0, gone=[], pt=[0])
++        obj = packet()
++        obj['build'] = 'x' + PID
++        obj['ev'] = [None, dict(e='client-secret', junk='x' * 5200),
++                     dict(e='hidden', junk='x' * 5200), dict(e='hidden', a=None, t=True),
++                     dict(e='hidden', a='private-value', t=0), move]
++        self.post(obj)
++        self.assertEqual(self.rows(), [])
++        raw = self.counter().read_bytes()
++        rows = json.loads(raw)['ret']
++        self.assertEqual({r['neden'] for r in rows}, set(tel.REASONS))
++        self.assertTrue(all(r['n'] == 1 and r['build'] == 'other' for r in rows))
++        self.assertEqual({r['e'] for r in rows if r['neden'] in ('shape', 'unknown')}, {'unknown'})
++        for private in (PID, 'client-secret', 'private-value'):
++            self.assertNotIn(private.encode(), raw)
++        self.assertEqual(raw.count(b'\n'), 1)
++        self.assertTrue(raw.endswith(b'\n'))
++        self.assertEqual(self.counter().stat().st_mode & 0o777, 0o640)
++        self.assertEqual(rows, sorted(rows, key=lambda r: tuple(r[k] for k in tel.RET_FIELDS)))
++        obj = packet()
++        obj['ev'] = [dict(e='hidden', t=1, a=1), None, dict(e='hidden', t=2, a=2)]
++        self.post(obj)
++        self.assertEqual(self.rows()[0]['ev'], [obj['ev'][0], obj['ev'][2]])
++        self.assertEqual(self.store.n_min, 2)
++        self.assertEqual(self.store.pids[PID][1:], (2, 2))
++
++    def test_counter_cardinality_restart_and_day_change(self):
++        with patch.object(tel, 'PID_MIN', 1000):
++            for i in range(102):
++                obj = packet(dict(e='alien', t=0))
++                obj['build'] = str(i)
++                self.post(obj)
++        rows = json.loads(self.counter().read_bytes())['ret']
++        self.assertEqual(len(rows), 101)
++        self.assertEqual(rows[-1], dict(g='other', build='other', e='other', neden='other', n=2))
++        self.server.store = self.store = tel.Store()
++        obj['build'] = '0'
++        self.post(obj)
++        self.assertEqual(json.loads(self.counter().read_bytes())['ret'][0]['n'], 2)
++        old = self.counter().read_bytes()
++        with patch.object(tel, 'now', return_value=STAMP + dt.timedelta(days=1)):
++            self.post(obj)
++        self.assertEqual(self.counter().read_bytes(), old)
++        self.assertEqual(json.loads(self.counter('2026-12-24').read_bytes())['ret'][0]['n'], 1)
++
++    def test_counter_failure_retry_and_old_day(self):
++        obj = packet()
++        obj['ev'].append(None)
++        with patch.object(tel.os, 'replace', side_effect=OSError('disk')), patch.object(tel, 'warning') as warn:
++            self.post(obj)
++            self.post(obj)
++            warn.assert_called_once()
++        self.assertEqual(len(self.rows()), 2)
++        self.assertFalse(self.counter().exists())
++        self.post(packet())
++        self.assertEqual(json.loads(self.counter().read_bytes())['ret'][0]['n'], 2)
++        with patch.object(tel.os, 'replace', side_effect=OSError('disk')):
++            self.post(obj)
++        with patch.object(tel, 'now', return_value=STAMP + dt.timedelta(days=1)):
++            self.post(packet())
++        self.assertEqual(json.loads(self.counter().read_bytes())['ret'][0]['n'], 3)
++        self.assertEqual(self.store.bytes, sum(p.lstat().st_size for p in self.directory.iterdir()))
++
++    def test_counter_unreadable_and_temp_symlink(self):
++        self.counter().write_bytes(b'broken')
++        with patch.object(tel, 'warning') as warn:
++            self.post(packet(dict(e='alien')))
++            warn.assert_called_once()
++        before = self.counter().read_bytes()
++        temp = self.directory / '.ret.tmp'
++        temp.symlink_to(self.counter())
++        with patch.object(tel, 'warning') as warn:
++            self.post(packet(dict(e='alien')))
++            warn.assert_called_once()
++        self.assertEqual(self.counter().read_bytes(), before)
++        temp.unlink()
++        self.post(packet())
++        self.assertEqual(json.loads(self.counter().read_bytes())['ret'][0]['n'], 2)
++
++    def test_rejected_packets_do_not_count(self):
++        obj = packet(dict(e='alien'))
++        self.post(obj)
++        before = self.counter().read_bytes()
++        for name in ('MAX_MIN', 'MAX_DAY', 'PID_MIN', 'PID_TOTAL', 'MAX_DAY_BYTES', 'MAX_DIR_BYTES'):
++            with patch.object(tel, name, 1):
++                self.post(obj, 429)
++        self.assertEqual(self.counter().read_bytes(), before)
++        self.assertEqual((self.store.n_min, self.store.n_day), (1, 1))
++        mixed = packet()
++        mixed['ev'].append(None)
++        with patch.object(tel.os, 'write', side_effect=OSError('disk')):
++            self.post(mixed, 503)
++        self.assertEqual(self.counter().read_bytes(), before)
++        self.assertEqual(self.store.ret[('capyknots', 'test+1', 'unknown', 'unknown')], 1)
++
++    def test_export_counter_raw_gz_and_only(self):
++        obj = packet()
++        obj['ev'].append(None)
++        self.post(obj)
++        data, counter = self.path.read_bytes(), self.counter().read_bytes()
++        args = dict(method='GET', path='/api/tel/v1/export?gun=2026-12-23',
++                    headers={'Authorization': 'Bearer test-only'})
++        for mode in ('raw', 'gzip', 'only'):
++            if mode == 'gzip':
++                self.path.with_suffix('.jsonl.gz').write_bytes(gzip.compress(data))
++                self.path.unlink()
++            elif mode == 'only':
++                self.path.with_suffix('.jsonl.gz').unlink()
++            code, headers, body = self.request(**args)
++            expected = (b'' if mode == 'only' else data) + counter
++            self.assertEqual((code, body, int(headers['Content-Length'])), (200, expected, len(expected)))
++        self.counter().unlink()
++        self.assertEqual(self.request(**args)[0], 404)
++
++    def test_export_counter_snapshot_before_headers(self):
++        self.post(packet(dict(e='alien')))
++        before = self.counter().read_bytes()
++        original = tel.Handler.send_response
++        def response(handler, code, *args):
++            self.counter().write_bytes(b'{"ret":[]}\n')
++            return original(handler, code, *args)
++        with patch.object(tel.Handler, 'send_response', response):
++            code, headers, body = self.request(method='GET', path='/api/tel/v1/export?gun=2026-12-23',
++                                              headers={'Authorization': 'Bearer test-only'})
++        self.assertEqual((code, body, int(headers['Content-Length'])), (200, before, len(before)))
++
++    def test_counter_short_write_is_retried(self):
++        original = tel.os.write
++        def short(fd, data):
++            return original(fd, data[:3])
++        with patch.object(tel.os, 'write', short), patch.object(tel, 'warning') as warn:
++            self.post(packet(dict(e='alien')))
++            warn.assert_called_once()
++        self.assertEqual(self.store.bytes, sum(p.lstat().st_size for p in self.directory.iterdir()))
++        self.post(packet())
++        self.assertEqual(json.loads(self.counter().read_bytes())['ret'][0]['n'], 1)
++        self.assertEqual(self.store.bytes, sum(p.lstat().st_size for p in self.directory.iterdir()))
++
++    def test_counter_retention_and_erase(self):
++        self.post(packet(dict(e='alien')))
++        raw = self.counter().read_bytes()
++        border = self.counter(str(STAMP.date() - dt.timedelta(days=89)))
++        expired = self.counter(str(STAMP.date() - dt.timedelta(days=90)))
++        border.write_bytes(raw)
++        expired.write_bytes(raw)
++        with contextlib.redirect_stdout(io.StringIO()) as out:
++            self.assertEqual(tel.sil(PID), 0)
++            self.assertEqual(tel.bakim(), 0)
++        self.assertEqual(out.getvalue(), '0 0\n0 1 0\n')
++        self.assertEqual(border.read_bytes(), raw)
++        self.assertEqual(self.counter().read_bytes(), raw)
++        self.assertFalse(expired.exists())
++        self.assertFalse(list(self.directory.glob('*.ret.json.gz')))
++
++    def test_lone_surrogate_costs_only_its_event(self):
++        good = dict(e='hidden', t=0, a=1)
++        raw = encode(dict(packet(), ev=[good, dict(e='pause', t=1, why='BAD'), dict(good, t=2, x='BAD')]))
++        self.assertEqual(self.request(raw.replace(b'BAD', b'\\ud800'))[0], 204)
++        self.assertEqual(self.rows()[0]['ev'], [good, dict(good, t=2)])
++        self.assertIn(b'"e":"pause","neden":"type","n":1', (self.directory / '2026-12-23.ret.json').read_bytes())
++
+     def test_cli_bad_pid(self):
+         with patch.object(sys, 'argv', ['tel.py', 'sil', '../bad']):
+             self.assertEqual(tel.main(), 2)
+diff --git a/portal/server/test_tel_nginx.py b/portal/server/test_tel_nginx.py
+new file mode 100644
+index 00000000..967103fd
+--- /dev/null
++++ b/portal/server/test_tel_nginx.py
+@@ -0,0 +1,43 @@
++#!/usr/bin/env python3
++"""Rate-limit key of /api/tel/v1 (map $tel_ip in site/deploy/nginx/zepleron.conf) on a real local nginx.
++usage: python3 portal/server/test_tel_nginx.py     needs nginx with the realip module (it stands in for real client addresses)"""
++import http.client, ipaddress, random, re, shutil, socket, subprocess, sys, tempfile, time
++from pathlib import Path
++CONF = (Path(__file__).resolve().parents[2] / 'site/deploy/nginx/zepleron.conf').read_text(encoding='utf-8')
++if not shutil.which('nginx') or 'http_realip' not in subprocess.run(['nginx', '-V'], capture_output=True, text=True).stderr:
++    sys.exit('SKIPPED: no nginx with the realip module here')
++part = CONF[CONF.index('map $remote_addr $tel_ip'):]
++part = part[:part.index(';', part.index('limit_req_zone')) + 1]     # the map and the zone, exactly as deployed
++ok = []
++def check(name, good, extra=''):
++    ok.append(bool(good)); print(('ok   ' if good else 'FAIL ') + name + (f'  {extra}' if not good else ''))
++with socket.socket() as s: s.bind(('127.0.0.1', 0)); port = s.getsockname()[1]
++with tempfile.TemporaryDirectory(prefix='tel-nginx-') as w:
++    temps = ' '.join(f'{x}_temp_path {w}/{x};' for x in ('client_body', 'proxy', 'fastcgi', 'uwsgi', 'scgi'))
++    Path(w, 'ok.txt').write_text('ok')
++    Path(w, 'n.conf').write_text(f'''pid {w}/pid; error_log {w}/e; events {{}} http {{ access_log off; {temps}
++{part}
++server {{ listen 127.0.0.1:{port}; keepalive_requests 100000; set_real_ip_from 127.0.0.1; real_ip_header X-Test; root {w};
++location = /key {{ return 200 "$remote_addr $tel_ip"; }}
++location = /ok.txt {{ limit_req zone=tel burst=20 nodelay; limit_req_status 429; }} }} }}''')
++    cmd = ['nginx', '-p', w, '-c', w + '/n.conf', '-e', w + '/e']
++    subprocess.run(cmd, check=True)
++    try:
++        time.sleep(0.5); c = http.client.HTTPConnection('127.0.0.1', port, timeout=5)
++        def get(path, ip): c.request('GET', path, headers={'X-Test': ip}); r = c.getresponse(); return r.status, r.read()
++        random.seed(1); key, net_of, bad, last = {}, {}, [], None
++        for i in range(6000):       # many zero groups on purpose: every place and length of "::"
++            g = [random.choice([0, 0, 1, random.randrange(65536)]) for _ in range(8)]; g[0] = random.choice([0x2001, 0x2a02, 0xfe80])
++            if last and i % 3 == 0: g[:4] = last[:4]
++            last = g; ip = ipaddress.IPv6Address(':'.join('%x' % x for x in g)); net = int(ip) >> 64
++            seen, k = get('/key', str(ip))[1].split(b' ', 1)
++            if ipaddress.ip_address(seen.decode()) != ip or key.setdefault(net, k) != k or net_of.setdefault(k, net) != net: bad.append((str(ip), k))
++        check(f'IPv6: one key per /64 (6000 addresses, {len(key)} networks)', not bad and len(key) > 1000, bad[:3])
++        check('IPv4: one key per address', len({get('/key', f'10.0.{a}.{b}')[1].split(b' ', 1)[1] for a in range(4) for b in (1, 2, 3)}) == 12)
++        served = lambda ips: [get('/ok.txt', x)[0] for x in ips].count(200)
++        n = served(f'2001:db8:1:2::{i:x}' for i in range(1, 41)); check('40 addresses of one /64 share the limit', 21 <= n <= 24, n)
++        n = served(f'2001:db8:9:{i:x}::1' for i in range(1, 41)); check('40 different /64: none refused', n == 40, n)
++        n = served(['203.0.113.7'] * 40); check('one IPv4 address: 1 + burst 20', 21 <= n <= 24, n)
++    finally:
++        subprocess.run(cmd + ['-s', 'stop']); time.sleep(0.3)
++print(f'TEL NGINX TEST: {"PASSED" if all(ok) else "FAILED"} ({sum(ok)}/{len(ok)})'); sys.exit(0 if all(ok) else 1)
+diff --git a/portal/server/zepleron-tel-bakim.timer b/portal/server/zepleron-tel-bakim.timer
+index 56f9ccaf..b0976e45 100644
+--- a/portal/server/zepleron-tel-bakim.timer
++++ b/portal/server/zepleron-tel-bakim.timer
+@@ -2,7 +2,8 @@
+ Description=Daily telemetry compression and retention
+ 
+ [Timer]
+-OnCalendar=*-*-* 03:20:00
++# Turkey time whatever the server clock uses: the retention limit in the privacy text (91 days) counts on it.
++OnCalendar=*-*-* 03:20:00 Europe/Istanbul
+ RandomizedDelaySec=10min
+ Persistent=true
+ 
+diff --git a/site/deploy/nginx/zepleron.conf b/site/deploy/nginx/zepleron.conf
+index c8a6970d..e59ba9d7 100644
+--- a/site/deploy/nginx/zepleron.conf
++++ b/site/deploy/nginx/zepleron.conf
+@@ -23,10 +23,20 @@ map $arg_v $zp_media_cache {
+     default           "public, max-age=2592000, immutable";
+ }
+ 
+-# HTTP -> HTTPS redirect (and Let's Encrypt ACME challenge)
+ # Rate limit of /api/tel/v1 (packet telemetry). The address is counted in this memory zone only; it is never logged.
+-limit_req_zone $binary_remote_addr zone=tel:10m rate=30r/m;
++# IPv6 counts per /64 (one home or phone gets a whole /64, so single addresses would be no limit). nginx writes the address with
++# its longest zero run as "::"; the cases below give the first four groups, always spelled the same way.
++map $remote_addr $tel_ip {
++    default                                                                     $binary_remote_addr;
++    "~^(?<t1>[0-9a-f]+:[0-9a-f]+:[0-9a-f]+:[0-9a-f]+):"                         $t1;
++    "~^(?<t2>[0-9a-f]+:[0-9a-f]+:[0-9a-f]+)::"                                  $t2:0;
++    "~^(?<t3>[0-9a-f]+:[0-9a-f]+)::"                                            $t3:0:0;
++    "~^(?<t4>[0-9a-f]+)::(?<t5>[0-9a-f]+)(:[0-9a-f]+){4}$"                      $t4:0:0:$t5;
++    "~^(?<t6>[0-9a-f]+)::"                                                      $t6:0:0:0;
++}
++limit_req_zone $tel_ip zone=tel:10m rate=30r/m;
+ 
++# HTTP -> HTTPS redirect (and Let's Encrypt ACME challenge)
+ server {
+     listen 80;
+     listen [::]:80;

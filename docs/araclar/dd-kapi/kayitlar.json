@@ -1,0 +1,79 @@
+{
+ "06-brief": {
+  "faz": "LEVEL_BRIEF",
+  "masa": 1,
+  "bedel": 50,
+  "carpan": {
+   "1": 1,
+   "2": 2,
+   "3": 3
+  },
+  "kayit": "{\"chain\":\"289b4f51971fa7359b6cb30c28dafdfad27da9f80962b8dff991244520d74860\",\"checkpoints\":[],\"format\":\"dd2-save\",\"log\":[{\"type\":\"ADVANCE\"}],\"rulesetVersion\":\"ruleset-2.16-economy-final\",\"runSeed\":\"1\",\"start\":{\"mode\":\"run\"},\"state\":\"951523c9023d316ffbfc3571559a9faab3f7d628c009fc9a92e453be33ba9f01\",\"version\":2}"
+ },
+ "07-escalate": {
+  "faz": "ESCALATE",
+  "masa": 1,
+  "bedel": 50,
+  "carpan": {
+   "1": 1,
+   "2": 2,
+   "3": 3
+  },
+  "kayit": "{\"chain\":\"c7bd3ebf1ba9509eb483e439e975492cec59827ccb0d289df8632af3aebcb5bf\",\"checkpoints\":[],\"format\":\"dd2-save\",\"log\":[{\"type\":\"ADVANCE\"},{\"type\":\"ADVANCE\"},{\"type\":\"ADVANCE\"},{\"type\":\"ADVANCE\"},{\"type\":\"ADVANCE\"}],\"rulesetVersion\":\"ruleset-2.16-economy-final\",\"runSeed\":\"1\",\"start\":{\"mode\":\"run\"},\"state\":\"f995a6359e8b9626132fbce1605c22c59251a0c5440b106ba93804808a9a882b\",\"version\":2}"
+ },
+ "08-table": {
+  "faz": "ACTION",
+  "masa": 1,
+  "bedel": 50,
+  "carpan": {
+   "1": 1,
+   "2": 2,
+   "3": 3
+  },
+  "kayit": "{\"chain\":\"1fb8a1e070716bd0c46f55f9d61a4bc66195faec0f4cfeb1c2ec7743b093d5ec\",\"checkpoints\":[],\"format\":\"dd2-save\",\"log\":[{\"type\":\"ADVANCE\"},{\"type\":\"ADVANCE\"},{\"type\":\"ADVANCE\"},{\"type\":\"ADVANCE\"},{\"type\":\"ADVANCE\"},{\"level\":2,\"type\":\"CHOOSE_ESCALATION\"},{\"type\":\"ADVANCE\"}],\"rulesetVersion\":\"ruleset-2.16-economy-final\",\"runSeed\":\"1\",\"start\":{\"mode\":\"run\"},\"state\":\"a21ccafd7d3ed277f13f9902cc4a85c4d43596056c54eb3a06e10ef081609953\",\"version\":2}"
+ },
+ "09-slot-market": {
+  "faz": "SLOT_MARKET",
+  "masa": 1,
+  "bedel": 50,
+  "carpan": {
+   "1": 1,
+   "2": 2,
+   "3": 3
+  },
+  "kayit": "{\"chain\":\"ca3b326ce9ff1a2e857b4c11dc360ff1ce230a7e1331a71809bd29a087065fcb\",\"checkpoints\":[],\"format\":\"dd2-save\",\"log\":[{\"type\":\"ADVANCE\"},{\"type\":\"ADVANCE\"},{\"type\":\"ADVANCE\"},{\"type\":\"ADVANCE\"},{\"type\":\"ADVANCE\"},{\"level\":2,\"type\":\"CHOOSE_ESCALATION\"},{\"type\":\"ADVANCE\"},{\"cards\":[{\"id\":\"c000018\",\"rank\":6,\"suit\":\"D\"},{\"id\":\"c000041\",\"rank\":12,\"suit\":\"H\"},{\"id\":\"c000047\",\"rank\":13,\"suit\":\"C\"},{\"id\":\"c000023\",\"rank\":7,\"suit\":\"C\"},{\"id\":\"c000037\",\"rank\":11,\"suit\":\"H\"},{\"id\":\"c000043\",\"rank\":12,\"suit\":\"C\"},{\"id\":\"c000004\",\"rank\":3,\"suit\":\"S\"},{\"id\":\"c000046\",\"rank\":13,\"suit\":\"D\"}],\"type\":\"PLAY_SET\"},{\"type\":\"END_ACTION\"}],\"rulesetVersion\":\"ruleset-2.16-economy-final\",\"runSeed\":\"1\",\"start\":{\"mode\":\"run\"},\"state\":\"93a762518eb82dfe2184ecb3a4ca85a99ea55cff188bf9e860c0aedfc392a150\",\"version\":2}"
+ },
+ "10-result": {
+  "faz": "LEVEL_SETTLE",
+  "masa": 1,
+  "bedel": 50,
+  "carpan": {
+   "1": 1,
+   "2": 2,
+   "3": 3
+  },
+  "kayit": "{\"chain\":\"90b4d10cc1b772a057118e29d5b04fab9395b148b3e416ffc4bb621cad3060c6\",\"checkpoints\":[{\"chain\":\"90b4d10cc1b772a057118e29d5b04fab9395b148b3e416ffc4bb621cad3060c6\",\"commands\":85,\"level\":1,\"state\":\"0b546d708d3b6500209b22d83492c8f856394c30c567eceaf4e0e98e49354b91\"}],\"format\":\"dd2-save\",\"log\":[{\"type\":\"ADVANCE\"},{\"type\":\"ADVANCE\"},{\"type\":\"ADVANCE\"},{\"type\":\"ADVANCE\"},{\"type\":\"ADVANCE\"},{\"level\":2,\"type\":\"CHOOSE_ESCALATION\"},{\"type\":\"ADVANCE\"},{\"cards\":[{\"id\":\"c000018\",\"rank\":6,\"suit\":\"D\"},{\"id\":\"c000041\",\"rank\":12,\"suit\":\"H\"},{\"id\":\"c000047\",\"rank\":13,\"suit\":\"C\"},{\"id\":\"c000023\",\"rank\":7,\"suit\":\"C\"},{\"id\":\"c000037\",\"rank\":11,\"suit\":\"H\"},{\"id\":\"c000043\",\"rank\":12,\"suit\":\"C\"},{\"id\":\"c000004\",\"rank\":3,\"suit\":\"S\"},{\"id\":\"c000046\",\"rank\":13,\"suit\":\"D\"}],\"type\":\"PLAY_SET\"},{\"type\":\"END_ACTION\"},{\"type\":\"ADVANCE\"},{\"type\":\"ADVANCE\"},{\"type\":\"ADVANCE\"},{\"level\":2,\"type\":\"CHOOSE_ESCALATION\"},{\"type\":\"ADVANCE\"},{\"cards\":[{\"id\":\"c000018\",\"rank\":6,\"suit\":\"D\"},{\"id\":\"c000023\",\"rank\":7,\"suit\":\"C\"},{\"id\":\"c000030\",\"rank\":9,\"suit\":\"D\"},{\"id\":\"c000019\",\"rank\":6,\"suit\":\"C\"},{\"id\":\"c000038\",\"rank\":11,\"suit\":\"D\"},{\"id\":\"c000017\",\"rank\":6,\"suit\":\"H\"}],\"type\":\"PLAY_SET\"},{\"type\":\"END_ACTION\"},{\"type\":\"ADVANCE\"},{\"type\":\"ADVANCE\"},{\"type\":\"ADVANCE\"},{\"level\":2,\"type\":\"CHOOSE_ESCALATION\"},{\"type\":\"ADVANCE\"},{\"cards\":[{\"id\":\"c000023\",\"rank\":7,\"suit\":\"C\"},{\"id\":\"c000007\",\"rank\":3,\"suit\":\"C\"},{\"id\":\"c000020\",\"rank\":7,\"suit\":\"S\"},{\"id\":\"c000032\",\"rank\":10,\"suit\":\"S\"},{\"id\":\"c000050\",\"rank\":14,\"suit\":\"D\"}],\"type\":\"PLAY_SET\"},{\"type\":\"END_ACTION\"},{\"card\":\"c000032\",\"type\":\"BUY_SLOT\"},{\"type\":\"ADVANCE\"},{\"type\":\"ADVANCE\"},{\"type\":\"ADVANCE\"},{\"level\":2,\"type\":\"CHOOSE_ESCALATION\"},{\"type\":\"ADVANCE\"},{\"cards\":[{\"id\":\"c000032\",\"rank\":10,\"suit\":\"S\"},{\"id\":\"c000033\",\"rank\":10,\"suit\":\"H\"},{\"id\":\"c000012\",\"rank\":5,\"suit\":\"S\"},{\"id\":\"c000015\",\"rank\":5,\"suit\":\"C\"},{\"id\":\"c000031\",\"rank\":9,\"suit\":\"C\"}],\"type\":\"PLAY_SET\"},{\"type\":\"END_ACTION\"},{\"type\":\"ADVANCE\"},{\"type\":\"ADVANCE\"},{\"type\":\"ADVANCE\"},{\"level\":2,\"type\":\"CHOOSE_ESCALATION\"},{\"type\":\"ADVANCE\"},{\"type\":\"END_ACTION\"},{\"card\":\"c000024\",\"type\":\"BUY_SLOT\"},{\"type\":\"ADVANCE\"},{\"type\":\"ADVANCE\"},{\"type\":\"ADVANCE\"},{\"level\":2,\"type\":\"CHOOSE_ESCALATION\"},{\"type\":\"ADVANCE\"},{\"type\":\"END_ACTION\"},{\"type\":\"ADVANCE\"},{\"type\":\"ADVANCE\"},{\"type\":\"ADVANCE\"},{\"level\":2,\"type\":\"CHOOSE_ESCALATION\"},{\"type\":\"ADVANCE\"},{\"type\":\"END_ACTION\"},{\"type\":\"ADVANCE\"},{\"type\":\"ADVANCE\"},{\"type\":\"ADVANCE\"},{\"level\":2,\"type\":\"CHOOSE_ESCALATION\"},{\"type\":\"ADVANCE\"},{\"type\":\"END_ACTION\"},{\"type\":\"ADVANCE\"},{\"type\":\"ADVANCE\"},{\"type\":\"ADVANCE\"},{\"level\":2,\"type\":\"CHOOSE_ESCALATION\"},{\"type\":\"ADVANCE\"},{\"cards\":[{\"id\":\"c000024\",\"rank\":8,\"suit\":\"S\"},{\"id\":\"c000039\",\"rank\":11,\"suit\":\"C\"},{\"id\":\"c000010\",\"rank\":4,\"suit\":\"D\"},{\"id\":\"c000025\",\"rank\":8,\"suit\":\"H\"},{\"id\":\"c000042\",\"rank\":12,\"suit\":\"D\"}],\"type\":\"PLAY_SET\"},{\"type\":\"END_ACTION\"},{\"type\":\"ADVANCE\"},{\"type\":\"ADVANCE\"},{\"type\":\"ADVANCE\"},{\"level\":2,\"type\":\"CHOOSE_ESCALATION\"},{\"type\":\"ADVANCE\"},{\"type\":\"END_ACTION\"},{\"type\":\"ADVANCE\"},{\"type\":\"ADVANCE\"},{\"type\":\"ADVANCE\"},{\"level\":2,\"type\":\"CHOOSE_ESCALATION\"},{\"type\":\"ADVANCE\"},{\"type\":\"END_ACTION\"},{\"type\":\"ADVANCE\"},{\"type\":\"ADVANCE\"},{\"type\":\"ADVANCE\"},{\"level\":2,\"type\":\"CHOOSE_ESCALATION\"},{\"type\":\"ADVANCE\"},{\"cards\":[{\"id\":\"c000001\",\"rank\":2,\"suit\":\"H\"},{\"id\":\"c000003\",\"rank\":2,\"suit\":\"C\"},{\"id\":\"c000022\",\"rank\":7,\"suit\":\"D\"},{\"id\":\"c000051\",\"rank\":14,\"suit\":\"C\"}],\"type\":\"PLAY_SET\"},{\"type\":\"END_ACTION\"},{\"type\":\"ADVANCE\"},{\"type\":\"ADVANCE\"},{\"type\":\"ADVANCE\"}],\"rulesetVersion\":\"ruleset-2.16-economy-final\",\"runSeed\":\"1\",\"start\":{\"mode\":\"run\"},\"state\":\"0b546d708d3b6500209b22d83492c8f856394c30c567eceaf4e0e98e49354b91\",\"version\":2}"
+ },
+ "11-market-l2": {
+  "faz": "MARKETPLACE",
+  "masa": 2,
+  "bedel": 50,
+  "carpan": {
+   "1": 1,
+   "2": 2,
+   "3": 3
+  },
+  "kayit": "{\"chain\":\"688e6cc234e6aed2d965932a5d1ae292bcb57b9d585fcd227e22dccd5debe44c\",\"checkpoints\":[],\"format\":\"dd2-save\",\"log\":[{\"cash\":\"2900\",\"level\":2,\"type\":\"START_AT\"},{\"type\":\"ADVANCE\"}],\"rulesetVersion\":\"ruleset-2.16-economy-final\",\"runSeed\":\"4\",\"start\":{\"mode\":\"run\"},\"state\":\"0a685fd30eb7256de8746ca02af4847758dfeef9d6f10eb75cf002ed26d393e9\",\"version\":2}"
+ },
+ "12-table-l2": {
+  "faz": "ACTION",
+  "masa": 2,
+  "bedel": 50,
+  "carpan": {
+   "1": 1,
+   "2": 2,
+   "3": 3
+  },
+  "kayit": "{\"chain\":\"e2d8df0b102f67507aa0aac867ce1cc8a8f52b6fdcdf46e762d6ec87edaed7d4\",\"checkpoints\":[],\"format\":\"dd2-save\",\"log\":[{\"cash\":\"2900\",\"level\":2,\"type\":\"START_AT\"},{\"type\":\"ADVANCE\"},{\"type\":\"MARKET_REROLL\"},{\"type\":\"ADVANCE\"},{\"type\":\"ADVANCE\"},{\"type\":\"ADVANCE\"},{\"level\":2,\"type\":\"CHOOSE_ESCALATION\"},{\"type\":\"ADVANCE\"}],\"rulesetVersion\":\"ruleset-2.16-economy-final\",\"runSeed\":\"4\",\"start\":{\"mode\":\"run\"},\"state\":\"907f0eccd10311756a76a58ca3014714df1d8648e10790cb2b258b1f04241033\",\"version\":2}"
+ }
+}

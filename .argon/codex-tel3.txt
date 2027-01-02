@@ -1,0 +1,54 @@
+{
+ "run": "20261223-135429-review-d072",
+ "run_dir": "/data/data/com.termux/files/home/.aiteam/runs/20261223-135429-review-d072",
+ "lead": "user",
+ "pattern": "review",
+ "author": "claude",
+ "reviewers": [
+  {
+   "name": "rev1",
+   "role": "reviewer",
+   "mate": "codex",
+   "status": "ok",
+   "data": {
+    "verdict": "REVISE",
+    "summary": "51 test geçti; çalışma ağacı temiz. Önceki üç düşük bulgu kapanmış. Onarımda sağlam satır kaybı veya servis yazımıyla yeni yarış saptanmadı; sayaçlı gzip export'un bozulmada 503 dönmesi test edilmiş. TR/EN anlamca uyumlu ve §2a varsayılanını anlatıyor; istemci eksikleri açıkça yayın engeli olarak belirtilmiş. Ancak teknik günlüklerin 90 günlük üst sınırı doğrulanmış değil.",
+    "findings": [
+     {
+      "severity": "medium",
+      "file": "docs/taslak-gizlilik-tel-v1.md",
+      "line": 108,
+      "title": "90 gün, mevcut günlük düzeni için güvenli bir alternatif üst sınır değil",
+      "evidence": "22 ve 65. satırlar iki dilde kesin 90 gün sınırı veriyor; 108–112. satırlar ifempty ve yedek doğrulamasını yalnız 15 güne geçişin koşulu sayıyor. docs/tel.md:120–121 de bu koşullar kapanana kadar 90 gün denmesini öneriyor. Oysa belgelenen daily + rotate 14 + notifempty düzeninde, IP içeren error.log döndürüldükten sonra aktif günlük 91 gün boş kalırsa eski dosya yaşlanarak silinmez. Ayrıca 102. satırda yedeklerin durumu UNKNOWN. Önceki denetim eki de eski snapshot varsa 90 gün vaadinin doğru olmayacağını açıkça belirtmiş.",
+      "suggested_fix": "90 gün ifadesini doğrulanmış alternatif olarak sunmayın. Günlüklerin ve yedek/snapshot kopyalarının azami saklama süresinin doğrulanmasını her iki dildeki süre vaadinin yayın önkoşulu yapın; docs/tel.md:120–121 ve taslağın 8. maddesini buna göre düzeltin."
+     }
+    ],
+    "confidence": 0.95
+   },
+   "error": "",
+   "violations": [],
+   "seconds": 62.3,
+   "cost_usd": null,
+   "tokens": 396209,
+   "raw": "/data/data/com.termux/files/home/.aiteam/runs/20261223-135429-review-d072/rev1"
+  }
+ ],
+ "verdict": "REVISE",
+ "findings": [
+  {
+   "severity": "medium",
+   "file": "docs/taslak-gizlilik-tel-v1.md",
+   "line": 108,
+   "title": "90 gün, mevcut günlük düzeni için güvenli bir alternatif üst sınır değil",
+   "evidence": "22 ve 65. satırlar iki dilde kesin 90 gün sınırı veriyor; 108–112. satırlar ifempty ve yedek doğrulamasını yalnız 15 güne geçişin koşulu sayıyor. docs/tel.md:120–121 de bu koşullar kapanana kadar 90 gün denmesini öneriyor. Oysa belgelenen daily + rotate 14 + notifempty düzeninde, IP içeren error.log döndürüldükten sonra aktif günlük 91 gün boş kalırsa eski dosya yaşlanarak silinmez. Ayrıca 102. satırda yedeklerin durumu UNKNOWN. Önceki denetim eki de eski snapshot varsa 90 gün vaadinin doğru olmayacağını açıkça belirtmiş.",
+   "suggested_fix": "90 gün ifadesini doğrulanmış alternatif olarak sunmayın. Günlüklerin ve yedek/snapshot kopyalarının azami saklama süresinin doğrulanmasını her iki dildeki süre vaadinin yayın önkoşulu yapın; docs/tel.md:120–121 ve taslağın 8. maddesini buna göre düzeltin.",
+   "found_by": [
+    "codex"
+   ]
+  }
+ ],
+ "reviewer_verdicts": [
+  "REVISE"
+ ]
+}
+rc=0

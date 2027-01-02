@@ -1,0 +1,168 @@
+{
+ "run": "20261223-155126-review-5bc6",
+ "run_dir": "/data/data/com.termux/files/home/.aiteam/runs/20261223-155126-review-5bc6",
+ "lead": "user",
+ "pattern": "review",
+ "author": "claude",
+ "reviewers": [
+  {
+   "name": "rev1",
+   "role": "reviewer",
+   "mate": "codex",
+   "status": "ok",
+   "data": {
+    "verdict": "REVISE",
+    "summary": "Yedi düzeltme gerekli. Dosya değiştirilmedi, sunucuya bağlanılmadı. Bellek içi testlerle amaç 8 eksikliği, başarısız geri alma ve reload tekrarının atlanması doğrulandı. MMDB doğrulamasının 6 testi geçti; tel:true yokken üretilen 32 sayfa depodakilerle aynı. Gerçek tarayıcı/CMP, geoip2 ve systemd entegrasyonu çalıştırılmadı.",
+    "findings": [
+     {
+      "severity": "high",
+      "file": "site/assets/portal/izin.js",
+      "line": 133,
+      "title": "Amaç 8 reddedilmişken Google yolu granted üretiyor",
+      "evidence": "ask sonrasında gdprApplies:true, eventStatus:'useractioncomplete', publisher.consents:{10:true,8:false} girdisi bellek içi testte granted üretti. D13, amaç 10 VE 8 onayını zorunlu tutuyor. portal/test_izin.py:232 de yalnız 10:true ile granted bekleyerek hatalı davranışı onaylıyor.",
+      "suggested_fix": "İki yayıncı amacı da kesin olarak true değilse granted üretmeyin. Testlere amaç 8 eksik/false, amaç 10 eksik/false ve ikisi true durumlarını ekleyin; CMP yapılandırmasının iki amacı Consent olarak sunduğunu reklam açılmadan doğrulayın."
+     },
+     {
+      "severity": "high",
+      "file": "site/assets/portal/izin.js",
+      "line": 34,
+      "title": "Depolama yazma hatasında geri alma uygulanmıyor",
+      "evidence": "Geçerli granted kaydı okunabiliyorken setItem hata verirse, Hayır tıklaması mem='denied' yapıyor fakat stored() eski granted kaydını mem'den önce döndürüyor. Bellek içi testte sonuç granted kaldı ve dinleyiciye hiçbir değişiklik gönderilmedi; açık oyun kayda devam eder.",
+      "suggested_fix": "Bu sayfada verilen yeni yanıtı eski depolama kaydından öncelikli tutun. Yazma başarısız olsa bile denied derhal oyuna iletilmeli. Başka sekmeler için geri almayı depolama dışında iletecek yolu ve yazma hatası testini de ekleyin."
+     },
+     {
+      "severity": "high",
+      "file": "portal/server/izin_ulke.py",
+      "line": 168,
+      "title": "Başarısız nginx reload sonraki koşularda yeniden denenmiyor",
+      "evidence": "apply(), yeni dosyayı yazdıktan sonra reload başarısız olduğunda dosyayı yerinde bırakıyor. Sonraki aynı çağrı dosya eşitliğinden erken dönüyor. Bellek içi testte ilk CONF_OFF uygulaması reload hatası verdi; ikinci uygulama başarılı döndü fakat toplam reload sayısı 1 kaldı. kapat sonrasında çalışan nginx eski ask yapılandırmasını kullanmaya devam edebilir.",
+      "suggested_fix": "Başarısız reload için kalıcı yeniden-deneme durumu tutun; dosya eşitliğini çalışan yapılandırmanın eşitliği saymayın. Sonraki kontrol/kapat koşusu reload'u tekrar denemeli ve uygulanmamış off durumunu başarı diye bildirmemeli."
+     },
+     {
+      "severity": "high",
+      "file": "portal/server/izin_ulke.py",
+      "line": 127,
+      "title": "Eksik veya bozuk MMDB nginx başlangıcını engelliyor",
+      "evidence": "Üretilen yapılandırma MMDB dosyasını doğrudan geoip2 direktifinde açıyor. Dosya silindikten veya bozulduktan sonra günlük denetimden önce nginx yeniden başlatılırsa tüm site açılamıyor; KURULUM.md:46-47 bunu doğruluyor. Servis nginx.service sonrasında çalışacak şekilde tanımlı; başlangıç öncesi güvenli düşüş bulunmuyor.",
+      "suggested_fix": "Nginx'in yapılandırma testinden ve başlangıcından önce çalışan, reload gerektirmeyen bir yerel denetim ekleyin. Geçersiz MMDB için atomik olarak modülsüz CONF_OFF üretmeli. Silinmiş ve bozuk dosyayla yeniden başlatma testinde site açılmalı, kapı off dönmeli."
+     },
+     {
+      "severity": "medium",
+      "file": "site/assets/portal/izin.js",
+      "line": 48,
+      "title": "GPC gerekçesi alt bilgi ayarından görülemiyor",
+      "evidence": "GPC true olduğunda ours() false oluyor; başlangıçta gizli olan ayar düğmesi açılmıyor ve hiçbir açıklama üretilmiyor. Bellek içi testte denied, hidden=true ve boş açıklama elde edildi. D13'ün kesin istediği 'Tarayıcınız GPC gönderdiği için kapalı' metni ve EN eşdeğeri T sözlüğünde bulunmuyor.",
+      "suggested_fix": "GPC altında rıza istemeden erişilebilir bir durum açıklaması açılabilsin. Alt bilgi ayarında zorunlu TR metni ve eşdeğer EN açıklaması gösterilsin; GPC'yi geçersiz kılan kabul seçeneği sunulmasın."
+     },
+     {
+      "severity": "medium",
+      "file": "site/assets/portal/izin.css",
+      "line": 21,
+      "title": "Alt bilgiden açılan arayüz Google mesajıyla birlikte görünebilir",
+      "evidence": "Google kökü bulunduğunda yalnız .izin--serit gizleniyor; .izin--elle kapsam dışında. gdprApplies:false sonrasında alt bilgiden bizim ayar açılır ve ardından .fc-consent-root görünürse iki arayüz aynı anda kalıyor. Mevcut test yalnız otomatik şeridin gizlenmesini kontrol ediyor.",
+      "suggested_fix": "Google arayüzü görünürken elle açılan paneli de kapatın veya gizleyin; odak yönetimini koruyun. Footer paneli açıkken Google mesajının sonradan görünmesi senaryosunu test edin."
+     },
+     {
+      "severity": "medium",
+      "file": "site/assets/portal/izin.js",
+      "line": 34,
+      "title": "Saklanan izin kaydının sürümü doğrulanmıyor",
+      "evidence": "stored() yalnız tel ve tarih alanlarını kontrol ediyor; yazılan v alanını hiç okumuyor. Örneğin {v:0,tel:'granted',at:Date.now()} veya sürümsüz aynı kayıt ask sonrasında geçerli kabul ediliyor. Tasarım, amaç değişikliğinde sürüm artırılmasını öngörüyor; mevcut okuma yolu eski sürüm iznini ayırt edemiyor.",
+      "suggested_fix": "Geçerli kayıt şemasını ve sürümünü doğrulayın. Desteklenmeyen/sürümsüz kayıtları otomatik kabul olarak kullanmayın; sürüm geçişinde yalnız ilgili amaçların izinlerini taşıyan açık bir göç kuralı tanımlayın."
+     }
+    ],
+    "confidence": 0.97
+   },
+   "error": "",
+   "violations": [],
+   "seconds": 155.2,
+   "cost_usd": null,
+   "tokens": 1085489,
+   "raw": "/data/data/com.termux/files/home/.aiteam/runs/20261223-155126-review-5bc6/rev1"
+  }
+ ],
+ "verdict": "REVISE",
+ "findings": [
+  {
+   "severity": "high",
+   "file": "site/assets/portal/izin.js",
+   "line": 133,
+   "title": "Amaç 8 reddedilmişken Google yolu granted üretiyor",
+   "evidence": "ask sonrasında gdprApplies:true, eventStatus:'useractioncomplete', publisher.consents:{10:true,8:false} girdisi bellek içi testte granted üretti. D13, amaç 10 VE 8 onayını zorunlu tutuyor. portal/test_izin.py:232 de yalnız 10:true ile granted bekleyerek hatalı davranışı onaylıyor.",
+   "suggested_fix": "İki yayıncı amacı da kesin olarak true değilse granted üretmeyin. Testlere amaç 8 eksik/false, amaç 10 eksik/false ve ikisi true durumlarını ekleyin; CMP yapılandırmasının iki amacı Consent olarak sunduğunu reklam açılmadan doğrulayın.",
+   "found_by": [
+    "codex"
+   ]
+  },
+  {
+   "severity": "high",
+   "file": "site/assets/portal/izin.js",
+   "line": 34,
+   "title": "Depolama yazma hatasında geri alma uygulanmıyor",
+   "evidence": "Geçerli granted kaydı okunabiliyorken setItem hata verirse, Hayır tıklaması mem='denied' yapıyor fakat stored() eski granted kaydını mem'den önce döndürüyor. Bellek içi testte sonuç granted kaldı ve dinleyiciye hiçbir değişiklik gönderilmedi; açık oyun kayda devam eder.",
+   "suggested_fix": "Bu sayfada verilen yeni yanıtı eski depolama kaydından öncelikli tutun. Yazma başarısız olsa bile denied derhal oyuna iletilmeli. Başka sekmeler için geri almayı depolama dışında iletecek yolu ve yazma hatası testini de ekleyin.",
+   "found_by": [
+    "codex"
+   ]
+  },
+  {
+   "severity": "high",
+   "file": "portal/server/izin_ulke.py",
+   "line": 168,
+   "title": "Başarısız nginx reload sonraki koşularda yeniden denenmiyor",
+   "evidence": "apply(), yeni dosyayı yazdıktan sonra reload başarısız olduğunda dosyayı yerinde bırakıyor. Sonraki aynı çağrı dosya eşitliğinden erken dönüyor. Bellek içi testte ilk CONF_OFF uygulaması reload hatası verdi; ikinci uygulama başarılı döndü fakat toplam reload sayısı 1 kaldı. kapat sonrasında çalışan nginx eski ask yapılandırmasını kullanmaya devam edebilir.",
+   "suggested_fix": "Başarısız reload için kalıcı yeniden-deneme durumu tutun; dosya eşitliğini çalışan yapılandırmanın eşitliği saymayın. Sonraki kontrol/kapat koşusu reload'u tekrar denemeli ve uygulanmamış off durumunu başarı diye bildirmemeli.",
+   "found_by": [
+    "codex"
+   ]
+  },
+  {
+   "severity": "high",
+   "file": "portal/server/izin_ulke.py",
+   "line": 127,
+   "title": "Eksik veya bozuk MMDB nginx başlangıcını engelliyor",
+   "evidence": "Üretilen yapılandırma MMDB dosyasını doğrudan geoip2 direktifinde açıyor. Dosya silindikten veya bozulduktan sonra günlük denetimden önce nginx yeniden başlatılırsa tüm site açılamıyor; KURULUM.md:46-47 bunu doğruluyor. Servis nginx.service sonrasında çalışacak şekilde tanımlı; başlangıç öncesi güvenli düşüş bulunmuyor.",
+   "suggested_fix": "Nginx'in yapılandırma testinden ve başlangıcından önce çalışan, reload gerektirmeyen bir yerel denetim ekleyin. Geçersiz MMDB için atomik olarak modülsüz CONF_OFF üretmeli. Silinmiş ve bozuk dosyayla yeniden başlatma testinde site açılmalı, kapı off dönmeli.",
+   "found_by": [
+    "codex"
+   ]
+  },
+  {
+   "severity": "medium",
+   "file": "site/assets/portal/izin.js",
+   "line": 48,
+   "title": "GPC gerekçesi alt bilgi ayarından görülemiyor",
+   "evidence": "GPC true olduğunda ours() false oluyor; başlangıçta gizli olan ayar düğmesi açılmıyor ve hiçbir açıklama üretilmiyor. Bellek içi testte denied, hidden=true ve boş açıklama elde edildi. D13'ün kesin istediği 'Tarayıcınız GPC gönderdiği için kapalı' metni ve EN eşdeğeri T sözlüğünde bulunmuyor.",
+   "suggested_fix": "GPC altında rıza istemeden erişilebilir bir durum açıklaması açılabilsin. Alt bilgi ayarında zorunlu TR metni ve eşdeğer EN açıklaması gösterilsin; GPC'yi geçersiz kılan kabul seçeneği sunulmasın.",
+   "found_by": [
+    "codex"
+   ]
+  },
+  {
+   "severity": "medium",
+   "file": "site/assets/portal/izin.css",
+   "line": 21,
+   "title": "Alt bilgiden açılan arayüz Google mesajıyla birlikte görünebilir",
+   "evidence": "Google kökü bulunduğunda yalnız .izin--serit gizleniyor; .izin--elle kapsam dışında. gdprApplies:false sonrasında alt bilgiden bizim ayar açılır ve ardından .fc-consent-root görünürse iki arayüz aynı anda kalıyor. Mevcut test yalnız otomatik şeridin gizlenmesini kontrol ediyor.",
+   "suggested_fix": "Google arayüzü görünürken elle açılan paneli de kapatın veya gizleyin; odak yönetimini koruyun. Footer paneli açıkken Google mesajının sonradan görünmesi senaryosunu test edin.",
+   "found_by": [
+    "codex"
+   ]
+  },
+  {
+   "severity": "medium",
+   "file": "site/assets/portal/izin.js",
+   "line": 34,
+   "title": "Saklanan izin kaydının sürümü doğrulanmıyor",
+   "evidence": "stored() yalnız tel ve tarih alanlarını kontrol ediyor; yazılan v alanını hiç okumuyor. Örneğin {v:0,tel:'granted',at:Date.now()} veya sürümsüz aynı kayıt ask sonrasında geçerli kabul ediliyor. Tasarım, amaç değişikliğinde sürüm artırılmasını öngörüyor; mevcut okuma yolu eski sürüm iznini ayırt edemiyor.",
+   "suggested_fix": "Geçerli kayıt şemasını ve sürümünü doğrulayın. Desteklenmeyen/sürümsüz kayıtları otomatik kabul olarak kullanmayın; sürüm geçişinde yalnız ilgili amaçların izinlerini taşıyan açık bir göç kuralı tanımlayın.",
+   "found_by": [
+    "codex"
+   ]
+  }
+ ],
+ "reviewer_verdicts": [
+  "REVISE"
+ ]
+}
+rc=0

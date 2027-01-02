@@ -1,0 +1,10 @@
+# Denetim: Ride or Die web `106488e0` yayın kapısı. Salt okunur; tarayıcı koşusu, telefon ve sunucu değişikliği YOK.
+İş emri `~/projects/zepleron/docs/gorev-rod-106488e0.md`, standart `docs/web-cikis-dugmesi-standardi.md` §6. Kanıt `/storage/emulated/0/Download/rod-yayin/106488e0/` (`sonuc.md`, `ozet.txt`, `log-*.txt`, kareler). Ölçen: masaüstü layout uzmanı (T197). Oyun kodu denetimi ayrı (Codex PASS), onu tekrarlama.
+1. **Site farkı** (~/projects/zepleron-website): `86036ca3..03b720ae` yalnız RoD `build_updated` + TR/EN RoD sayfası mı? O iki sayfada "tapınak/temple" yok mu? Stage `/rideordie/play/VERSION.json` commit 106488e0 mı, zip sha256 iş emrindekiyle aynı mı?
+2. **Sayılar:** `sonuc.md` tablosu log'larla tutuyor mu? ozet.txt'te tam geçmeyen her koşuyu bul (ör. 740×280 29/35 ve 11/12, yenile 15/16) ve nedenini log'dan yaz. Eksik ekran × boy var mı (1000×564, 873×491, 830×467, Büyük pencere, 1920×1080 × menü/garaj/oda/ayarlar/maç/duraklat/sonuç; telefon/tablet boyları)?
+3. **Araç gevşetildi mi:** `docs/araclar/rod-kapi/olc.py` (git'te izlenmiyor): eşikler hâlâ yazı 12, fare 24/ana 44, telefon 48 mi; atlanan ya da `None` yapılan denetim var mı?
+4. **Kareleri AÇ (en az 12):** 830×467 ve 873×491'de menü, garaj, maç, sonuç; 1920×1080 maç; 667×320 ve 844×340 maç; `portal-cikis-*` ve `portal-kucult-*` (önce/soru/sonra); çevir ekranı; telefon-chrome/opera. Kırpılma, binme, okunmayan yazı, boş/bozuk doku var mı? ÇIKIŞ bir şeye biniyor mu?
+5. **Tek FAIL:** paketler inerken çerçeve yenilenirse `main.js:25` TypeError. Log'dan doğrula: oyun sonra normal açılıyor mu; aynı satır canlı `334e74cc`'de var mı (https://zepleron.com/rideordie/play/main.js); sence yayını durdurur mu, neden?
+6. Kapı dışı bulgular (kamera tavana yapışması, fırtına uyarısının iki satırı, PARK zemininin ilk saniyelerde gri olması): karelere bak, yayın engeli olan var mı?
+UNKNOWN olduğu bilinen, tek başına ret değil: iPhone/iPad, ses, stage'den çevrimiçi maç (canlıda yayından hemen sonra denenecek). Kabul edilmiş: 240–299 px'te menünün küçülmesi, ÇÖL kare süresi.
+Rapor ≤12 satır, açtığın kareleri adıyla yaz; engel olan/olmayan ayrı; son satır VERDICT: PASS / FAIL.

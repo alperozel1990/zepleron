@@ -1,0 +1,7 @@
+# T20 — D&D web 2.0.0 dağıtım hazırlığı (SAHİP ONAYI VAR, şart: kapı PASS; şimdi yalnız HAZIRLIK, main'e alma YOK)
+Sahip 23 Ara 00:40: "Sabaha kadar webde yeni sürüme geçilmiş olsun." Şart: web kapısı PASS (masaüstü ölçüm + ayrı denetçi PASS + Firefox/Safari + rıza şeridi eklenince yeniden ölçüm). Kapsam: DD2 2.0.0 web, Daily/liderlik/takma ad DAHİL.
+Önce T131'i (ölçüm betiği) bitir. Sonra:
+1) Dal dicedecks-dd2 (99f1152) güncel origin/main üstüne rebase edilebilir mi bak; dağıtım adımları, deploy yolu (zepleron-autopull / push main → canlı; mevcut DURUM.md kayıtlarındaki yöntem), GERİ ALMA planı (önceki main sha, legacy yolu, `git revert` komutu) yaz: docs/ekip/dd2-dagitim-plani.md.
+2) CSP: Daily için connect-src. Sunucu host kaynağı dice-decks/docs/dd2/release/uretim-hazirlik.md §4.3: DD2 canlı = dd.zepleron.com, stage = dd-stage.zepleron.com. DİKKAT: dd.zepleron.com şu an paylaşılan legacy Nakama'ya gidiyor, DD2 sunucu modülü canlıda DEĞİL (promote + Caddy bloğu bekliyor; Platform işi, sahip sözü). CSP'yi bu host için yaz ama dağıtım planına "DD2 sunucusu canlı değilse Daily/liderlik/takma ad çalışmaz → ön koşul" diye yaz. Uydurma host kullanma. wss gerekiyorsa DD2 istemci kodundan (dice-decks ts/) hangi şemayı/host'u kullandığına bak (yalnız oku).
+3) Dağıtım öncesi `kokpit notify "D&D web 2.0.0 dağıtılıyor"` ve dağıtım sonrası canlı doğrulama listesi (sürüm satırı, legacy açılıyor, konsol/CSP ihlali 0) hazırla.
+YAPMA: main'e alma, push, canlı sunucu değişikliği (derleme+PASS gelmeden). Son satır: DURUM: BİTTİ / DEVAM / ENGEL.

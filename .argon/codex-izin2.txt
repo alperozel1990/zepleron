@@ -1,0 +1,130 @@
+{
+ "run": "20261223-172342-review-ca09",
+ "run_dir": "/data/data/com.termux/files/home/.aiteam/runs/20261223-172342-review-ca09",
+ "lead": "user",
+ "pattern": "review",
+ "author": "claude",
+ "reviewers": [
+  {
+   "name": "rev1",
+   "role": "reviewer",
+   "mate": "codex",
+   "status": "ok",
+   "data": {
+    "verdict": "REVISE",
+    "summary": "İlk turun depolama, reload ve yeniden başlatma bulguları tamamen kapanmamış. TCF 8+10, GPC/ülke önceliği, kayıt sürümü ve D17 çapa kapısı bellek içi sınamalarda geçti; tel yokken ana sayfalar değişmiyor. Gerçek tarayıcı yerleşimi ve systemd/nginx sınamaları çalıştırılmadı. Dosya değiştirilmedi, sunucuya bağlanılmadı.",
+    "findings": [
+     {
+      "severity": "high",
+      "file": "site/assets/portal/izin.js",
+      "line": 69,
+      "title": "Yazma ve silme reddedilince geri alınan kabul sonraki sayfada canlanıyor",
+      "evidence": "Geçerli granted kaydıyla setItem ve removeItem hata verecek şekilde sınandı: başlangıç granted → Hayır sonrası denied → yeni sayfada yeniden granted. Silme hatası yutuluyor; mem kaybolunca eski kabul tekrar okunuyor. docs/izin.md bunu belirtse de fail-closed şartı sağlanmıyor.",
+      "suggested_fix": "Depolamanın değiştirilemediği durumda saklı granted değerini etkinleştirmeyin. Kalıcı geri alma garantisi verilemiyorsa güvenli biçimde kapalı kalın; hem yazma hem silme hatasını ve sonraki sayfayı kapsayan test ekleyin."
+     },
+     {
+      "severity": "high",
+      "file": "site/assets/portal/izin.js",
+      "line": 143,
+      "title": "Gecikmiş kanal kabulü daha yeni geri almayı geçersiz kılıyor",
+      "evidence": "BroadcastChannel mesajında zaman/sıra bilgisi yok ve elsewhere gelen değeri koşulsuz mem'e koyuyor. Yazılamayan Kabul mesajı beklerken daha yeni Hayır depoya yazılırsa, alıcı sekme önce storage olayını sonra eski kanal mesajını işleyebilir. Bu sıra bellek içinde sınandı: denied → granted; depoda denied kalmasına rağmen mem üstün geliyor.",
+      "suggested_fix": "Depo ve kanal kararlarını ortak sıralama bilgisiyle karşılaştırın; eski mesajları reddedin. Daha güvenli seçenek olarak kalıcılaştırılamayan granted kararını diğer sekmelere yaymayın. İki olay kaynağının ters teslim sırasını test edin."
+     },
+     {
+      "severity": "high",
+      "file": "portal/server/izin_ulke.py",
+      "line": 196,
+      "title": "Eşzamanlı işlem başka işlemin başarısız reload işaretini siliyor",
+      "evidence": "apply işlemleri kilitsiz. A'nın başarılı reload'u ile waiting().unlink() arasına B'nin kapat işlemi ve başarısız reload'u girdiğinde A, B'nin işaretini siliyor. Bellek içi iç içe çağrı sınamasında çalışan durum açık, disk CONF_OFF, işaret yok kaldı; sonraki kontrol reload yapmadan 'closed by hand: off' bildirdi.",
+      "suggested_fix": "Yapılandırma, veritabanı ve reload işaretini değiştiren komutları ortak süreç kilidiyle seri hale getirin. onbaslat ve systemctl çağrılarıyla kilitlenmeyecek işlem sırası tasarlayın; bu eşzamanlılık senaryosunu test edin."
+     },
+     {
+      "severity": "high",
+      "file": "portal/server/nginx-izin-onbaslat.conf",
+      "line": 7,
+      "title": "Nginx başlangıcında www-data tarafından değiştirilebilen betik root çalışıyor",
+      "evidence": "Yeni ExecStartPre doğrudan /var/www/zepleron/portal/server/izin_ulke.py çalıştırıyor. site/deploy/setup-server.sh:73 ve autopull içindeki 131. satır bütün depoyu www-data sahipliğine veriyor. Bu kurulumda www-data betiği değiştirebilir; sonraki nginx başlangıcı değiştirilmiş kodu root olarak yürütür. Python -I dosyanın sahipliğini güvenilir kılmaz.",
+      "suggested_fix": "Yetkili betiği root sahipliğinde, www-data tarafından değiştirilemeyen ayrı bir dizine kurun; birimlerin tamamını bu kopyaya yönlendirin. Kurulumda dosya ve üst dizinlerin yazma yetkilerini doğrulayın."
+     },
+     {
+      "severity": "medium",
+      "file": "portal/server/izin_ulke.py",
+      "line": 251,
+      "title": "Bozuk yapılandırma okuması ön başlatmanın güvenli düşüşünü atlıyor",
+      "evidence": "current() try bloğunun dışında ve CONF.read_text() çağırıyor. Yapılandırma geçersiz UTF-8 içerdiğinde bellek içi sınama UnicodeDecodeError verdi; CONF_OFF yazılmadı. Birim eki hatayı yok saysa da sonraki nginx -t bozuk dosyada kalır ve site başlamaz.",
+      "suggested_fix": "current() çağrısını korunan bloğa alın; yapılandırma okuma ve çözümleme hatalarında da atomik CONF_OFF yazın. Geçersiz UTF-8 yapılandırmayla yeniden başlatma testi ekleyin."
+     }
+    ],
+    "confidence": 0.96
+   },
+   "error": "",
+   "violations": [],
+   "seconds": 166.0,
+   "cost_usd": null,
+   "tokens": 1006044,
+   "raw": "/data/data/com.termux/files/home/.aiteam/runs/20261223-172342-review-ca09/rev1"
+  }
+ ],
+ "verdict": "REVISE",
+ "findings": [
+  {
+   "severity": "high",
+   "file": "site/assets/portal/izin.js",
+   "line": 69,
+   "title": "Yazma ve silme reddedilince geri alınan kabul sonraki sayfada canlanıyor",
+   "evidence": "Geçerli granted kaydıyla setItem ve removeItem hata verecek şekilde sınandı: başlangıç granted → Hayır sonrası denied → yeni sayfada yeniden granted. Silme hatası yutuluyor; mem kaybolunca eski kabul tekrar okunuyor. docs/izin.md bunu belirtse de fail-closed şartı sağlanmıyor.",
+   "suggested_fix": "Depolamanın değiştirilemediği durumda saklı granted değerini etkinleştirmeyin. Kalıcı geri alma garantisi verilemiyorsa güvenli biçimde kapalı kalın; hem yazma hem silme hatasını ve sonraki sayfayı kapsayan test ekleyin.",
+   "found_by": [
+    "codex"
+   ]
+  },
+  {
+   "severity": "high",
+   "file": "site/assets/portal/izin.js",
+   "line": 143,
+   "title": "Gecikmiş kanal kabulü daha yeni geri almayı geçersiz kılıyor",
+   "evidence": "BroadcastChannel mesajında zaman/sıra bilgisi yok ve elsewhere gelen değeri koşulsuz mem'e koyuyor. Yazılamayan Kabul mesajı beklerken daha yeni Hayır depoya yazılırsa, alıcı sekme önce storage olayını sonra eski kanal mesajını işleyebilir. Bu sıra bellek içinde sınandı: denied → granted; depoda denied kalmasına rağmen mem üstün geliyor.",
+   "suggested_fix": "Depo ve kanal kararlarını ortak sıralama bilgisiyle karşılaştırın; eski mesajları reddedin. Daha güvenli seçenek olarak kalıcılaştırılamayan granted kararını diğer sekmelere yaymayın. İki olay kaynağının ters teslim sırasını test edin.",
+   "found_by": [
+    "codex"
+   ]
+  },
+  {
+   "severity": "high",
+   "file": "portal/server/izin_ulke.py",
+   "line": 196,
+   "title": "Eşzamanlı işlem başka işlemin başarısız reload işaretini siliyor",
+   "evidence": "apply işlemleri kilitsiz. A'nın başarılı reload'u ile waiting().unlink() arasına B'nin kapat işlemi ve başarısız reload'u girdiğinde A, B'nin işaretini siliyor. Bellek içi iç içe çağrı sınamasında çalışan durum açık, disk CONF_OFF, işaret yok kaldı; sonraki kontrol reload yapmadan 'closed by hand: off' bildirdi.",
+   "suggested_fix": "Yapılandırma, veritabanı ve reload işaretini değiştiren komutları ortak süreç kilidiyle seri hale getirin. onbaslat ve systemctl çağrılarıyla kilitlenmeyecek işlem sırası tasarlayın; bu eşzamanlılık senaryosunu test edin.",
+   "found_by": [
+    "codex"
+   ]
+  },
+  {
+   "severity": "high",
+   "file": "portal/server/nginx-izin-onbaslat.conf",
+   "line": 7,
+   "title": "Nginx başlangıcında www-data tarafından değiştirilebilen betik root çalışıyor",
+   "evidence": "Yeni ExecStartPre doğrudan /var/www/zepleron/portal/server/izin_ulke.py çalıştırıyor. site/deploy/setup-server.sh:73 ve autopull içindeki 131. satır bütün depoyu www-data sahipliğine veriyor. Bu kurulumda www-data betiği değiştirebilir; sonraki nginx başlangıcı değiştirilmiş kodu root olarak yürütür. Python -I dosyanın sahipliğini güvenilir kılmaz.",
+   "suggested_fix": "Yetkili betiği root sahipliğinde, www-data tarafından değiştirilemeyen ayrı bir dizine kurun; birimlerin tamamını bu kopyaya yönlendirin. Kurulumda dosya ve üst dizinlerin yazma yetkilerini doğrulayın.",
+   "found_by": [
+    "codex"
+   ]
+  },
+  {
+   "severity": "medium",
+   "file": "portal/server/izin_ulke.py",
+   "line": 251,
+   "title": "Bozuk yapılandırma okuması ön başlatmanın güvenli düşüşünü atlıyor",
+   "evidence": "current() try bloğunun dışında ve CONF.read_text() çağırıyor. Yapılandırma geçersiz UTF-8 içerdiğinde bellek içi sınama UnicodeDecodeError verdi; CONF_OFF yazılmadı. Birim eki hatayı yok saysa da sonraki nginx -t bozuk dosyada kalır ve site başlamaz.",
+   "suggested_fix": "current() çağrısını korunan bloğa alın; yapılandırma okuma ve çözümleme hatalarında da atomik CONF_OFF yazın. Geçersiz UTF-8 yapılandırmayla yeniden başlatma testi ekleyin.",
+   "found_by": [
+    "codex"
+   ]
+  }
+ ],
+ "reviewer_verdicts": [
+  "REVISE"
+ ]
+}
+rc=0

@@ -1,0 +1,73 @@
+{
+ "run": "20261211-131148-review-38f6",
+ "run_dir": "/data/data/com.termux/files/home/.aiteam/runs/20261211-131148-review-38f6",
+ "lead": "user",
+ "pattern": "review",
+ "author": "claude",
+ "reviewers": [
+  {
+   "name": "rev1",
+   "role": "reviewer",
+   "mate": "claude",
+   "status": "ok",
+   "data": {
+    "verdict": "PASS",
+    "summary": "Dar inceleme (69b5527 → 72d5dcc, portal/server/zp.js). Engelleyici ya da yüksek önemde bulgu yok, değişiklik gönderilebilir.\n\n(a) zpAdGosterilir: Bir ad, 'ad#KOD' kalıbına uysa bile, sahibin profil/ad kaydındaki ad ve kod ile birebir eşleşmiyorsa (prof.ad === m[1] && prof.kod === m[2] sağlanmıyorsa) dizenin tamamı socNameCheck'e giriyor. names.js:128'deki karakter izin listesi '#' içermediği için böyle bir ad 'chars' hatası alıp gizleniyor. Taklit yolu bulamadım. profil/ad ile ad/takma kayıtlarının ikisi de permissionWrite:0, yani istemci yazamıyor. Profil kaydı yoksa ya da kod farklıysa ad gizleniyor; bu iki durum test_profil.mjs:236-241'de test ediliyor. Eşleşme durumunda base = prof.ad oluyor ve bu ad zaten socNameCheck'ten geçmiş r.name olduğu için tekrar kontrolden geçiyor. Toplu okuma, ids başına tek batch'li ek bir storageRead getiriyor; bu kabul edilebilir bir maliyet. profil okuması hata verirse prof={} oluyor ve o listedeki bütün A1 adları gizleniyor. Bu, istenen güvenli taraf (gizle). ad/takma okuması try içinde değil; hata verirse listenin tamamı hata dönüyor. Bu davranış önceden de böyleydi.\n\n(b) zpAdSifirla: ad/takma silme ve display_name boşaltma artık yalnız yazildi=true iken, yani profil yazımı başarılı olduktan sonra çalışıyor. Yazım düşerse zpAdKayip bir sonraki çağrıda yine true döndüğü için sıfırlama tekrar deneniyor. Silme ve boşaltma işlemleri idempotent (olmayan bir kaydı silmek ya da '' yazmak zararsız). Bu yol test_profil.mjs:290-304'te test ediliyor.\n\nBulduğum kalan noktaların önemi düşük.",
+    "findings": [
+     {
+      "severity": "low",
+      "file": "portal/server/zp.js",
+      "line": 1683,
+      "title": "Profil yazıldıktan sonra temizlik düşerse tekrar denenmiyor",
+      "evidence": "Profil yazımı başarılı olunca v.ad='' oluyor. Ardından storageDelete ya da accountUpdateId hata verirse bir sonraki çağrıda zpAdKayip false dönüyor (zp.js:1704, !v.ad) ve temizlik bir daha çalışmıyor. Bayat kalan ad/takma 'X#K' kaydı yeni filtreyle gizleniyor (prof.ad '' olduğu için eşleşmiyor, dize '#' yüzünden 'chars' hatası alıyor), yani listelere sızmıyor. Ancak display_name 'X#K' olarak bir sonraki ad alınana kadar kalıyor.",
+      "suggested_fix": "zpProfileGet içinde v.ad boşsa ve ad/takma ya da displayName hâlâ dolu ise sessizce temizleyen, ucuz bir onarım ekleyin (zpTakmaOnar'ın tersi)."
+     },
+     {
+      "severity": "low",
+      "file": "portal/server/zp.js",
+      "line": 134,
+      "title": "profil okuma hatası yolu test edilmemiş",
+      "evidence": "catch (e) { prof = {}; } dalı, yani okuma hatasında bütün A1 adlarının gizlenmesi, test_profil.mjs'de hiçbir testte çalışmıyor. Davranış doğru ve güvenli tarafta, fakat ileride regresyon olursa yakalanmaz.",
+      "suggested_fix": "nk.storageRead'i, profil/ad isteklerinde hata fırlatacak şekilde sarıp zpPublicNames çağıran ve P3'ün listede görünmediğini doğrulayan bir test ekleyin."
+     }
+    ],
+    "confidence": 0.85
+   },
+   "error": "",
+   "violations": [],
+   "seconds": 251.2,
+   "cost_usd": 0.3190948,
+   "tokens": 3471,
+   "raw": "/data/data/com.termux/files/home/.aiteam/runs/20261211-131148-review-38f6/rev1"
+  }
+ ],
+ "verdict": "PASS",
+ "findings": [
+  {
+   "severity": "low",
+   "file": "portal/server/zp.js",
+   "line": 1683,
+   "title": "Profil yazıldıktan sonra temizlik düşerse tekrar denenmiyor",
+   "evidence": "Profil yazımı başarılı olunca v.ad='' oluyor. Ardından storageDelete ya da accountUpdateId hata verirse bir sonraki çağrıda zpAdKayip false dönüyor (zp.js:1704, !v.ad) ve temizlik bir daha çalışmıyor. Bayat kalan ad/takma 'X#K' kaydı yeni filtreyle gizleniyor (prof.ad '' olduğu için eşleşmiyor, dize '#' yüzünden 'chars' hatası alıyor), yani listelere sızmıyor. Ancak display_name 'X#K' olarak bir sonraki ad alınana kadar kalıyor.",
+   "suggested_fix": "zpProfileGet içinde v.ad boşsa ve ad/takma ya da displayName hâlâ dolu ise sessizce temizleyen, ucuz bir onarım ekleyin (zpTakmaOnar'ın tersi).",
+   "found_by": [
+    "claude"
+   ]
+  },
+  {
+   "severity": "low",
+   "file": "portal/server/zp.js",
+   "line": 134,
+   "title": "profil okuma hatası yolu test edilmemiş",
+   "evidence": "catch (e) { prof = {}; } dalı, yani okuma hatasında bütün A1 adlarının gizlenmesi, test_profil.mjs'de hiçbir testte çalışmıyor. Davranış doğru ve güvenli tarafta, fakat ileride regresyon olursa yakalanmaz.",
+   "suggested_fix": "nk.storageRead'i, profil/ad isteklerinde hata fırlatacak şekilde sarıp zpPublicNames çağıran ve P3'ün listede görünmediğini doğrulayan bir test ekleyin.",
+   "found_by": [
+    "claude"
+   ]
+  }
+ ],
+ "reviewer_verdicts": [
+  "PASS"
+ ]
+}
+rc=0

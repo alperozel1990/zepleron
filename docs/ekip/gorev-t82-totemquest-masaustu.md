@@ -1,0 +1,12 @@
+# T82 — Totem Quest MASAÜSTÜ yerleşim tasarımı (arc design). SAHİP İSTEĞİ: "zepleron web de telefon layoutu var; Desktop'a uygun layout tasarımı yapılsın. ARC kullanılacak."
+Sen Zepleron layout uzmanısın; masaüstü yerleşim senin alanın. İş TASARIM: kod yazma, src'ye DOKUNMA. Uygulamayı TQ Oyun Geliştirici yapacak.
+
+Girdiler (oku; büyük dosyaları baştan sona değil, gerekeni): ~/projects/totem-quest/src/ui/scenes.ts, panels.ts, online.ts; docs/ux/mp-menu.md, docs/ux/sahneleme.md; docs/art/tema-03-piksel.artspec.md (+ tokens.json; Locked/Forbidden KORUNUR); canlı oyun https://zepleron.com/totemquest/play/ (headless Chromium + --host-resolver-rules gerekirse). Site kabuğu bilgisi: ~/projects/zepleron/docs/ekip/totemquest-kabuk-bandi.md (üst orta 112x56 boş), ~/projects/zepleron-website/docs/layout-arastirma.md.
+Skill: arc (design modu, kısa); ui-standard skill'i (kontrast 4.5:1, yazı, durum ekranları); fare+klavye odaklı.
+
+Kapsam: portal sahnesi (~1000x564 iframe, 1366x768), Büyük pencere ve tam ekran 1920x1080. Kurallar: yatay yerleşim (ör. kendi masan + el ortada, rakip panelleri yanlarda, canavar/zar üstte, faz düğmeleri sabit görünür); HİÇBİR aksiyon kaydırma gerektirmesin; tüm yazı >=12 px (ölçeklenmiş sonuç dahil; oyun yüksekliğe göre ölçekleniyorsa 564 px'te ölçek ve taban piksel hesabını yaz); üst orta 112x56 bant boş; klavye kısayolları ve odak sırası; hover/focus durumları; tema-03 piksel.
+Çıktı (yalnız şu yollara YAZ): ~/projects/totem-quest/docs/ux/masaustu-yerlesim.md + ~/projects/totem-quest/docs/ux/masaustu/ klasörü:
+ 1. Tasarım belgesi: ilkeler, kırılım/ölçekleme kuralı (1000x564 → 1920x1080), ızgara ve bölge ölçüleri (px), her ana ekran için ölçülü yerleşim: menü, lobi, maç masası, Combat seçimi, kart paneli, sonuç faturası; min yazı tablosu; klavye haritası; telefon dikey yerleşimiyle ilişki (aynı bileşenler, farklı düzen); uygulama notları TQ Oyun Geliştirici için (hangi dosyada ne değişir, tahmini risk).
+ 2. Mock-up PNG'ler: her ana ekran için 1366x768 ve 1000x564 (HTML/CSS ile çiz, headless Chromium ile PNG al; tema-03 renk/yazı tokenlarını kullan; gerçek oyun görsellerini img/ altından kullanabilirsin). Her PNG'yi GERÇEKTEN aç ve kontrol et (kesilme, <12px yazı, bant çakışması). Ölçüm tablosu (px) mock-up'tan çıkarılmış olsun.
+ 3. Belirsizlik/risk: ölçemediğini UNKNOWN yaz.
+Sır yazma. Bitince tek satır + yol raporu; bitmediyse DURUM: DEVAM.

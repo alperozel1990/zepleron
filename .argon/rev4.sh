@@ -1,0 +1,4 @@
+#!/data/data/com.termux/files/usr/bin/bash
+cd ~/projects/.zw-rev2
+aiteam review --diff-file ~/projects/zepleron/.argon/zp-liste2.diff --author claude --mate codex --focus "Dar inceleme (Nakama JS goja, portal/server/zp.js; çalışma ağacı d332ef7, fark 82eaa29..d332ef7; dosya değiştirme). Fark: ZP_WEB_GAMES games.json web oyunlarıyla eşitlendi (totemquest eklendi), ZP_OYUNLAR kaldırıldı, yeni ZP_ESKI_OYUNLAR (prensesinyolu) yalnız hesap silme temizliği ve XP hesabı için. Önceki 2 bulgu: (A) zpStatsBump eski/bilinmeyen oyun için HER yazımdan önce ret mi (stats, gorev/gun, gorulme dahil); (B) zpKazanilanXp profil ve zp_rozetler aynı kaynak mı, çift sayım yok mu, rozetler yalnız aktif oyunlar mı. Yeni regresyon var mı. Kısa bulgu listesi, son satır VERDICT. Türkçe." > ~/projects/zepleron/.argon/codex-review4.txt 2>&1
+echo "rc=$?" >> ~/projects/zepleron/.argon/codex-review4.txt

@@ -1,0 +1,73 @@
+{
+ "run": "20261220-232009-review-ca2e",
+ "run_dir": "/data/data/com.termux/files/home/.aiteam/runs/20261220-232009-review-ca2e",
+ "lead": "user",
+ "pattern": "review",
+ "author": "claude",
+ "reviewers": [
+  {
+   "name": "rev1",
+   "role": "reviewer",
+   "mate": "codex",
+   "status": "ok",
+   "data": {
+    "verdict": "REVISE",
+    "summary": "Silme yolları eski stats, pyolu makbuzları ve skor kayıtlarını kapsıyor. ZP_OYUNLAR için kırılan kullanım bulunmadı; eski oyun XP birleştirmesi reddediliyor. Bellek içi denemede iki sorun doğrulandı. Goja üzerinde test yapılmadı.\nVERDICT: REVISE",
+    "findings": [
+     {
+      "severity": "high",
+      "file": "portal/server/zp.js",
+      "line": 388,
+      "title": "Eski oyunun yeni stats ve profil XP yazımı kapanmıyor",
+      "evidence": "zp_stats_bump({game:'prensesinyolu',event:'play_start'}) başarılı; stats/prensesinyolu, stats/all ve gorev/gun yazılıyor. zpGame yalnız biçimi doğruluyor; zpStatsApply içindeki web kontrolü stats yazımını engellemiyor. Sonraki play_end süreyi artırır ve zpProfileGet bu süreden yeni XP üretir.",
+      "suggested_fix": "zpStatsBump içinde yazımlardan önce ZP_WEB_GAMES üyeliğini zorunlu tutun. Eski oyun için start/end çağrılarının reddedildiğini ve ilerleme verisinin değişmediğini test edin."
+     },
+     {
+      "severity": "medium",
+      "file": "portal/server/zp.js",
+      "line": 1910,
+      "title": "Eski oyun XP’si profil ile rozet uçlarında ayrışıyor",
+      "evidence": "Yalnız stats/prensesinyolu={plays:1,seconds:6000} bulunan hesapta zpProfileGet 120 XP ve seviye 2 döndürürken zpProgress 0 XP döndürüyor. Profil ZP_VERI_OYUNLARI üzerinden, zpProgress hâlâ ZP_WEB_GAMES üzerinden hesaplıyor; listeden çıkarılan oyunun kazanılmış XP’si rozet ucunda kayboluyor.",
+      "suggested_fix": "Eski oyunların kazanılmış XP’sini zpProgress hesabında da koruyun; aktif oyun rozet hesabını ayrı tutun. Aynı eski oyun kaydıyla iki ucun XP davranışını doğrulayan regresyon testi ekleyin."
+     }
+    ],
+    "confidence": 0.99
+   },
+   "error": "",
+   "violations": [],
+   "seconds": 77.8,
+   "cost_usd": null,
+   "tokens": 276344,
+   "raw": "/data/data/com.termux/files/home/.aiteam/runs/20261220-232009-review-ca2e/rev1"
+  }
+ ],
+ "verdict": "REVISE",
+ "findings": [
+  {
+   "severity": "high",
+   "file": "portal/server/zp.js",
+   "line": 388,
+   "title": "Eski oyunun yeni stats ve profil XP yazımı kapanmıyor",
+   "evidence": "zp_stats_bump({game:'prensesinyolu',event:'play_start'}) başarılı; stats/prensesinyolu, stats/all ve gorev/gun yazılıyor. zpGame yalnız biçimi doğruluyor; zpStatsApply içindeki web kontrolü stats yazımını engellemiyor. Sonraki play_end süreyi artırır ve zpProfileGet bu süreden yeni XP üretir.",
+   "suggested_fix": "zpStatsBump içinde yazımlardan önce ZP_WEB_GAMES üyeliğini zorunlu tutun. Eski oyun için start/end çağrılarının reddedildiğini ve ilerleme verisinin değişmediğini test edin.",
+   "found_by": [
+    "codex"
+   ]
+  },
+  {
+   "severity": "medium",
+   "file": "portal/server/zp.js",
+   "line": 1910,
+   "title": "Eski oyun XP’si profil ile rozet uçlarında ayrışıyor",
+   "evidence": "Yalnız stats/prensesinyolu={plays:1,seconds:6000} bulunan hesapta zpProfileGet 120 XP ve seviye 2 döndürürken zpProgress 0 XP döndürüyor. Profil ZP_VERI_OYUNLARI üzerinden, zpProgress hâlâ ZP_WEB_GAMES üzerinden hesaplıyor; listeden çıkarılan oyunun kazanılmış XP’si rozet ucunda kayboluyor.",
+   "suggested_fix": "Eski oyunların kazanılmış XP’sini zpProgress hesabında da koruyun; aktif oyun rozet hesabını ayrı tutun. Aynı eski oyun kaydıyla iki ucun XP davranışını doğrulayan regresyon testi ekleyin.",
+   "found_by": [
+    "codex"
+   ]
+  }
+ ],
+ "reviewer_verdicts": [
+  "REVISE"
+ ]
+}
+rc=0

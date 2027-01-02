@@ -1,0 +1,2 @@
+cd /data/data/com.termux/files/home/projects/zepleron/docs/araclar/rod-kapi; r(){ flock -w 900 ~/.cache/moto-agir.lock flock -w 900 ~/projects/puzzle-1/.tmp/agir.lock timeout 420 python3 olc.py tel-844x390 tr $1 > $1/log-hiz.txt 2>&1; tail -1 $1/log-hiz.txt >> /storage/emulated/0/Download/rod-yayin/643ea7df/hiz/ozet.txt; sleep 3; }
+export BOLUM=hiz; r /storage/emulated/0/Download/rod-yayin/643ea7df/hiz; ADRES=https://zepleron.com r /storage/emulated/0/Download/rod-yayin/643ea7df/hiz/canli; echo BITTI >> /storage/emulated/0/Download/rod-yayin/643ea7df/hiz/ozet.txt

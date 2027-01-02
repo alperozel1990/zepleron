@@ -1,0 +1,123 @@
+diff --git a/portal/server/test_profil.mjs b/portal/server/test_profil.mjs
+index a839136..4ef6584 100644
+--- a/portal/server/test_profil.mjs
++++ b/portal/server/test_profil.mjs
+@@ -321,5 +321,27 @@ tick(61000);
+ nk.fail.read = true;
+ check('K9: sayaç okunamazsa kapalı başarısız', call('zpNameCheck', B, { ad: 'Deneme' }).e === 'rate limiter unavailable');
+ nk.fail.read = false;
++
++// --- zp-oyun-listesi (Codex REVISE): eski oyun istatistik kabul etmez; profil ve rozet ucu aynı XP
++{
++  const E = 'eeeeeeee-0000-4000-8000-00000000000e'; nk.addUser(E, {}, { sure: 0 });
++  const snap = () => JSON.stringify([...nk.db.entries()].filter(([k]) => k.endsWith('/' + E)).sort());
++  const before = snap();
++  const s1 = call('zpStatsBump', E, { game: 'prensesinyolu', event: 'play_start' });
++  tick(120000);
++  const s2 = call('zpStatsBump', E, { game: 'prensesinyolu', event: 'play_end' });
++  const s3 = call('zpStatsBump', E, { game: 'yokboyleoyun', event: 'play_start' });
++  check('eski oyun (prensesinyolu) play_start/play_end reddedilir', s1.e === 'unknown game' && s2.e === 'unknown game' && s3.e === 'unknown game', [s1, s2, s3]);
++  check('reddedilen çağrı hiçbir şey yazmaz (stats/gorev/görülme aynı)', snap() === before);
++  const ok1 = call('zpStatsBump', E, { game: 'totemquest', event: 'play_start' });
++  check('totemquest (web) istatistik kabul eder', ok1.v && ok1.v.plays === 1, ok1);
++  // aynı kayıtla iki uç aynı XP: eski oyunda 100 dk + web oyununda kayıt + birleşik misafir XP + görev XP
++  nk.db.set(`stats/prensesinyolu/${E}`, { collection: 'stats', key: 'prensesinyolu', userId: E, value: { plays: 3, seconds: 6000 }, version: 'x1' });
++  nk.db.set(`xp/merged/${E}`, { collection: 'xp', key: 'merged', userId: E, value: { xp: 30, base: [] }, version: 'x2' });
++  nk.db.set(`xp/total/${E}`, { collection: 'xp', key: 'total', userId: E, value: { quests: 15 }, version: 'x3' });
++  const pr = call('zpProfileGet', E, {}).v, rz = call('zpRozetler', E, {}).v;
++  check('profil XP = rozet ucu XP (eski oyun dahil, aynı kaynak)', pr && rz && pr.level && rz.xp === pr.level.xp && rz.xp === 120 + 20 + 30 + 15, { profil: pr && pr.level, rozet: rz.xp });
++  check('rozet oyun sayısı yalnız aktif web oyunlarını sayar', rz.badges && rz.badges.find((b) => b.id === 'first').progress === 1, rz.badges && rz.badges[0]);
++}
+ console.log(`PROFIL TEST: ${ok.every(Boolean) ? 'GEÇTİ' : 'KALDI'} (${ok.filter(Boolean).length}/${ok.length})`);
+ process.exit(ok.every(Boolean) ? 0 : 1);
+diff --git a/portal/server/test_zp.mjs b/portal/server/test_zp.mjs
+index 407e3bf..4bca6b8 100644
+--- a/portal/server/test_zp.mjs
++++ b/portal/server/test_zp.mjs
+@@ -397,10 +397,11 @@ section('daily quests: progress and idempotent XP');
+   check('gorev/gun keeps only yesterday and today', JSON.stringify(keys) === '["2026-11-23","2026-11-24"]', keys);
+   bump(nk, 'quiver', 'play_start', t + 10 * DAY);
+   check('after a gap: only today', JSON.stringify(Object.keys(get(nk, 'gorev', 'gun').d)) === '["2026-11-30"]');
+-  // daily counters only for web games (unknown ids cannot grow the object)
++  // only web games collect stats: unknown and old ids (prensesinyolu) are refused and write nothing
+   nk = fakeNk(); t = noon('2026-11-26');
+-  for (let i = 0; i < 50; i++) bump(nk, 'fake' + i, 'play_start', t);
+-  check('unknown game ids: no daily counters, still a play day', get(nk, 'gorev', 'gun').d['2026-11-26'].o.length === 0 && get(nk, 'stats', 'all').days.length === 1);
++  let refused = 0;
++  for (const g of ['fake0', 'fake1', 'prensesinyolu']) { try { bump(nk, g, 'play_start', t); } catch (e) { if (e && e.message === 'unknown game') refused++; } }
++  check('unknown / old game ids: refused, no stats, no play day, no daily counters', refused === 3 && !get(nk, 'gorev', 'gun') && !get(nk, 'stats', 'all') && !get(nk, 'stats', 'prensesinyolu'));
+   // quest XP shows in zp_rozetler
+   d = dayWith('iki_oyun'); nk = fakeNk(); t = noon(d);
+   bump(nk, 'quiver', 'play_start', t); bump(nk, 'aspava', 'play_start', t);
+diff --git a/portal/server/zp.js b/portal/server/zp.js
+index f092afd..aecb762 100644
+--- a/portal/server/zp.js
++++ b/portal/server/zp.js
+@@ -358,6 +358,8 @@ function zpStatsBump(ctx, logger, nk, payload) {
+   zpLimit(nk, 'st:' + ctx.userId, 60, 60);
+   var p = JSON.parse(payload || '{}'), game = zpGame(p.game), now = Date.now();
+   if (game === 'all') throw zpFail('bad game id', 3);   // 'all' is the totals object, not a game
++  // only the portal's web games collect play stats / XP / quests (old and unknown ids: refused, nothing is written)
++  if (ZP_WEB_GAMES.indexOf(game) < 0) throw zpFail('unknown game', 3);
+   if (p.event !== 'play_start' && p.event !== 'play_end') throw zpFail('bad event', 3);
+   zpGorulme(nk, ctx.userId, now);   // Profil A1: last visit for the 90-day guest name rule
+   var out;
+@@ -613,21 +615,31 @@ function zpXpMerge(ctx, logger, nk, payload) {
+ 
+ // {xp, level, level_from, level_to, merged, ad_var, day, badges:[{id, unit, tier, tiers, progress, target, done}],
+ //  quests:[{id, key, progress, target, done, xp}]}: read only, derived from the stored objects above.
++// Earned XP, one source for zp_rozetler (zpProgress) and zp_profile_get: per game of ZP_VERI_OYUNLARI (old games keep
++// their earned XP) 20 + full minutes (the 20 not again for a game the guest merge already based) + merged guest XP +
++// daily quest XP. val(key) = stored value or null ('stats/<game>', 'xp/merged', 'xp/total').
++function zpKazanilanXp(val) {
++  var merged = val('xp/merged'), tot = val('xp/total');
++  var mb = merged && Array.isArray(merged.base) ? merged.base : [], xp = 0;
++  ZP_VERI_OYUNLARI.forEach(function (g) {
++    var s = val('stats/' + g), ss = s ? zpNum(s.seconds) : 0;
++    if (s && (zpNum(s.plays) > 0 || ss > 0)) xp += (mb.indexOf(g) >= 0 ? 0 : ZP_XP_GAME) + ZP_XP_MIN * Math.floor(ss / 60);
++  });
++  return xp + (merged ? zpNum(merged.xp) : 0) + (tot ? zpNum(tot.quests) : 0);
++}
++
+ function zpProgress(nk, userId, now) {
+-  var today = zpDay(now), ids = ZP_WEB_GAMES.map(function (g) { return ['stats', g]; });
++  var today = zpDay(now), ids = ZP_VERI_OYUNLARI.map(function (g) { return ['stats', g]; });
+   ids.push(['stats', 'all'], ['xp', 'merged'], ['xp', 'total'], ['gorev', 'gun'], ['ad', 'takma']);
+   var cur = zpReadMap(nk, userId, ids), val = function (k) { return cur[k] ? cur[k].value || {} : null; };
+   var merged = val('xp/merged'), tot = val('xp/total'), all = val('stats/all'), gun = val('gorev/gun');
+   var mg = merged && merged.games && typeof merged.games === 'object' ? merged.games : {};
+-  var mb = merged && Array.isArray(merged.base) ? merged.base : [];   // games whose 20 base XP the merge already gave
+-  var xp = 0, games = 0, secs = 0;
+-  ZP_WEB_GAMES.forEach(function (g) {
++  var xp = zpKazanilanXp(val), games = 0, secs = 0;
++  ZP_WEB_GAMES.forEach(function (g) {   // badges count the portal's active games only
+     var s = val('stats/' + g), ss = s ? zpNum(s.seconds) : 0, onServer = s && (zpNum(s.plays) > 0 || ss > 0);
+-    if (onServer) xp += (mb.indexOf(g) >= 0 ? 0 : ZP_XP_GAME) + ZP_XP_MIN * Math.floor(ss / 60);
+     if (onServer || g in mg) games++;
+     secs += ss + zpNum(mg[g]);
+   });
+-  xp += (merged ? zpNum(merged.xp) : 0) + (tot ? zpNum(tot.quests) : 0);
+   var days = all && Array.isArray(all.days) ? all.days.length : 0;
+   var have = { first: games, explorer: games, collector: games, marathon: Math.floor(secs / 360) / 10, loyal: days };
+   var badges = ZP_BADGES.map(function (b) {
+@@ -1903,16 +1915,14 @@ function zpProfileGet(ctx, logger, nk, payload) {
+   zpGorulme(nk, uid, now);
+   if (v && zpAdKayip(nk, uid, v)) { v = zpAdSifirla(nk, uid, prof, now); serbest = true; }
+   else zpTakmaOnar(nk, uid, v, false);   // a lost ad/takma write of zp_profile_set is repaired here
+-  var st = {};
+-  nk.storageRead(ZP_VERI_OYUNLARI.map(function (g) { return { collection: 'stats', key: g, userId: uid }; }))
+-    .forEach(function (o) { st[o.key] = o.value || {}; });
+-  var games = [], xp = 0;
++  var ids = ZP_VERI_OYUNLARI.map(function (g) { return ['stats', g]; }).concat([['xp', 'merged'], ['xp', 'total']]);
++  var cur = zpReadMap(nk, uid, ids), val = function (k) { return cur[k] ? cur[k].value || {} : null; };
++  var games = [], xp = zpKazanilanXp(val);   // same earned XP as zp_rozetler
+   ZP_VERI_OYUNLARI.forEach(function (g) {
+-    var x = st[g];
++    var x = val('stats/' + g);
+     if (!x) return;
+     var sec = Math.max(0, Number(x.seconds) || 0);
+     games.push({ id: g, plays: Math.max(0, x.plays | 0), seconds: sec, last_played: x.last_played || '' });
+-    xp += ZP_XP_GAME + ZP_XP_MIN * Math.floor(sec / 60);
+   });
+   return JSON.stringify({ ad: v ? v.ad : '', kod: v ? v.kod : '', display: v && v.ad ? v.ad + '#' + v.kod : '',
+     avatar: zpAvatarId(acct), level: zpSeviye(xp), games: games,

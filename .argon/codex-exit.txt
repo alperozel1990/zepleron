@@ -1,0 +1,73 @@
+{
+ "run": "20261223-123940-review-3f00",
+ "run_dir": "/data/data/com.termux/files/home/.aiteam/runs/20261223-123940-review-3f00",
+ "lead": "user",
+ "pattern": "review",
+ "author": "claude",
+ "reviewers": [
+  {
+   "name": "rev1",
+   "role": "reviewer",
+   "mate": "codex",
+   "status": "ok",
+   "data": {
+    "verdict": "REVISE",
+    "summary": "İki hata doğrulandı. Origin/source denetimi ve mevcut close/history yönlendirmesi uygun görünüyor; ziyaret.js üretimi olcum.js kuralıyla birebir eşleşiyor. Tarayıcı testi çalıştırılmadı; dosya değiştirilmedi.\nVERDICT: REVISE",
+    "findings": [
+     {
+      "severity": "medium",
+      "file": "portal/build.py",
+      "line": 2250,
+      "title": "phone_tabs:false güvenli düşüşü devre dışı bırakıyor",
+      "evidence": "check(), {confirm_exit:true, game_exit:true, phone_tabs:false} yapılandırmasını kabul ediyor ve sayfaya stage__tabs--nophone ekleniyor. cikis.css:3 bu sekmeleri gizliyor. Köprünün display='' sıfırlaması bunu aşmıyor: ready gelmeyen veya yenilenen oyunda sözleşmenin gerektirdiği portal düğmeleri geri gelmiyor. Bellekte build kontrolüyle doğrulandı.",
+      "suggested_fix": "game_exit etkinse phone_tabs:false birleşimini reddedin veya bu sayfalarda nophone sınıfını üretmeyin. Ready gelmemesi ve iframe yenilenmesi durumlarını bu yapılandırmayla test edin."
+     },
+     {
+      "severity": "medium",
+      "file": "site/assets/portal/oyun-kopru.js",
+      "line": 76,
+      "title": "Tekrarlanan ready pause/resume dengesini bozuyor",
+      "evidence": "Aynı belge ready gönderir, çıkış sorusu açılır, yeniden ready gönderir ve soru kapatılırsa mesaj dizisi init → pause(exit) → init → pause(exit) → resume(exit) oluyor. Node üzerinde gerçek betikle doğrulandı. paused koşulsuz sıfırlandığı için tek duraklatma iki kez bildiriliyor; sayaç kullanan oyun duraklatılmış kalabilir.",
+      "suggested_fix": "Aynı canlı belgeden tekrarlanan ready mesajlarını idempotent işleyin; mevcut pause durumunu koruyun. Açık diyalog sırasında yinelenen ready için denge testi ekleyin."
+     }
+    ],
+    "confidence": 0.94
+   },
+   "error": "",
+   "violations": [],
+   "seconds": 68.6,
+   "cost_usd": null,
+   "tokens": 462688,
+   "raw": "/data/data/com.termux/files/home/.aiteam/runs/20261223-123940-review-3f00/rev1"
+  }
+ ],
+ "verdict": "REVISE",
+ "findings": [
+  {
+   "severity": "medium",
+   "file": "portal/build.py",
+   "line": 2250,
+   "title": "phone_tabs:false güvenli düşüşü devre dışı bırakıyor",
+   "evidence": "check(), {confirm_exit:true, game_exit:true, phone_tabs:false} yapılandırmasını kabul ediyor ve sayfaya stage__tabs--nophone ekleniyor. cikis.css:3 bu sekmeleri gizliyor. Köprünün display='' sıfırlaması bunu aşmıyor: ready gelmeyen veya yenilenen oyunda sözleşmenin gerektirdiği portal düğmeleri geri gelmiyor. Bellekte build kontrolüyle doğrulandı.",
+   "suggested_fix": "game_exit etkinse phone_tabs:false birleşimini reddedin veya bu sayfalarda nophone sınıfını üretmeyin. Ready gelmemesi ve iframe yenilenmesi durumlarını bu yapılandırmayla test edin.",
+   "found_by": [
+    "codex"
+   ]
+  },
+  {
+   "severity": "medium",
+   "file": "site/assets/portal/oyun-kopru.js",
+   "line": 76,
+   "title": "Tekrarlanan ready pause/resume dengesini bozuyor",
+   "evidence": "Aynı belge ready gönderir, çıkış sorusu açılır, yeniden ready gönderir ve soru kapatılırsa mesaj dizisi init → pause(exit) → init → pause(exit) → resume(exit) oluyor. Node üzerinde gerçek betikle doğrulandı. paused koşulsuz sıfırlandığı için tek duraklatma iki kez bildiriliyor; sayaç kullanan oyun duraklatılmış kalabilir.",
+   "suggested_fix": "Aynı canlı belgeden tekrarlanan ready mesajlarını idempotent işleyin; mevcut pause durumunu koruyun. Açık diyalog sırasında yinelenen ready için denge testi ekleyin.",
+   "found_by": [
+    "codex"
+   ]
+  }
+ ],
+ "reviewer_verdicts": [
+  "REVISE"
+ ]
+}
+rc=0

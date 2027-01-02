@@ -1,0 +1,4 @@
+#!/data/data/com.termux/files/usr/bin/bash
+cd ~/projects/.zw-rev-tel
+aiteam review --diff-file ~/projects/zepleron/.argon/tel4.diff --author claude --mate codex --focus "Dosya değiştirme, sunucuya bağlanma. Dar inceleme, fark 398c8178..89eb556d: ölçüm servisinin betiği www-data'nın yazabildiği depodan root sahipli /usr/local/lib/zepleron altına taşındı (gerekçe: ~/projects/zepleron/docs/site-izin-denetim-2.md madde 4). Kontrol: bütün birimler kopyayı mı çalıştırıyor, betiğin okuduğu başka dosya hâlâ depoda mı, yetki ve üst dizin denetimi, zptel kullanıcısının okuyabilmesi, kurulum ve geri alma adımlarının doğruluğu. Yalnız kanıtlı bulgu: dosya:satır, önem, kanıt, düzeltme. Son satır VERDICT. Türkçe." > ~/projects/zepleron/.argon/codex-tel4.txt 2>&1
+echo "rc=$?" >> ~/projects/zepleron/.argon/codex-tel4.txt

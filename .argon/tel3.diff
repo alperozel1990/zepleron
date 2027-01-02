@@ -1,0 +1,370 @@
+diff --git a/docs/taslak-gizlilik-tel-v1.md b/docs/taslak-gizlilik-tel-v1.md
+index a76e19d..54a1175 100644
+--- a/docs/taslak-gizlilik-tel-v1.md
++++ b/docs/taslak-gizlilik-tel-v1.md
+@@ -2,7 +2,7 @@
+ 
+ Durum (2026-12-23): taslak, yayında değil. Uyum onayı ve sahip kararı olmadan siteye girmez; metin canlıya çıkmadan kayıt açılmaz.
+ Yeri: `portal/legal/privacy.{tr,en}.html`, 3. bölüme yeni madde + 4. (hukuki sebep), 7. (aktarım) ve saklama listesine birer satır.
+-Kaynak: studio-ops `docs/analitik/web-telemetri-standardi-v1.md` §2-§6 (v1.1, b511dc9). İlk oyun: Capy Knots (yalnız web).
++Kaynak: studio-ops `docs/analitik/web-telemetri-standardi-v1.md` §2-§6 (v1.1, 9ff6d26). İlk oyun: Capy Knots (yalnız web).
+ 
+ ## Türkçe
+ 
+@@ -19,9 +19,14 @@ kapanınca unutulur; iki ayrı ziyaretin bu kodla birbirine bağlanmaz. Kaydı a
+ için bunu **takma adlı kişisel veri** sayar ve öyle koruruz.
+ 
+ **IP adresi:** Kötüye kullanımı önlemek için IP adresiniz sunucu belleğinde kısa süreliğine işlenir; ölçüm kayıtlarına yazılmaz.
+-Sitenin diğer sayfalarında IP adresi teknik günlüklerde 14 güne kadar tutulur. [SÜRE: bkz. madde 8] Buna oyunun kendi sayfası
++Sitenin diğer sayfalarında IP adresi teknik günlüklerde en fazla 90 gün tutulur. [SÜRE: bkz. madde 8] Buna oyunun kendi sayfası
+ (`/oyun/capyknots/`) da dahildir. Kayıttaki sunucu saati tam saate aşağı yuvarlanır.
+ 
++**Türkiye:** Şu üçünden biri doğruysa hiçbir hamle kaydı gönderilmez ve izin de sorulmaz: cihazının saat dilimi İstanbul, tarayıcının dilleri
++arasında Türkçe var ya da oyunun dili Türkçe. Oyunun dilini oyun sırasında Türkçeye çevirirsen gönderim durur, gönderilmemiş kayıt silinir. Bunlar
++cihaz ayarlarıdır, bulunduğun yerin kesin ölçüsü değildir: Türkiye'deysen ama ayarların başka bir ülkeyi gösteriyorsa sana da izin sorulur ve kabul
++edersen kayıt tutulur.
++
+ **Kapatma:** Oyunda Ayarlar → "Tanılama gönder" anahtarını kapat. Gönderilmemiş kayıt silinir, yeni kayıt gönderilmez. Tarayıcın
+ Global Privacy Control sinyali gönderiyorsa anahtar kapalı sayılır. Tarayıcında yalnızca bu tercihin ve (sorulduysa) izin yanıtın saklanır.
+ 
+@@ -29,11 +34,12 @@ Global Privacy Control sinyali gönderiyorsa anahtar kapalı sayılır. Tarayıc
+ o ziyaretin bütün kayıtlarını sileriz. Kodu saklamadıysan hangi kaydın sana ait olduğunu bulamayız; kayıt 90 gün dolunca, en geç 91 gün içinde kendiliğinden silinir.
+ 
+ ### Amaç ve hukuki sebep bölümüne
+-Hamle kaydı: bölümlerin zorluğunu ayarlamak, hataları bulmak ve oyunu geliştirmek. Türkiye'de meşru menfaat (KVKK md. 5/2-f). Avrupa
+-Ekonomik Alanı, Birleşik Krallık ve İsviçre'de iznin: ekrandaki şeritte kabul etmeden hiçbir kayıt gönderilmez; iznini aynı anahtarla geri alırsın.
++Hamle kaydı: bölümlerin zorluğunu ayarlamak, hataları bulmak ve oyunu geliştirmek. Hukuki sebep iznindir:
++ekrandaki şeritte kabul etmeden hiçbir kayıt gönderilmez; iznini "Tanılama gönder" anahtarıyla geri alırsın.
+ 
+ ### Aktarım bölümüne
+-Hamle kayıtları DigitalOcean'ın Frankfurt (Almanya) veri merkezindeki sunucumuzda durur. Türkiye'den oynuyorsan bu, verinin yurt dışına aktarılması demektir. [YER TUTUCU K13: KVKK md. 9 dayanağı; karar verilmeden doldurulmaz]
++Hamle kayıtları DigitalOcean'ın Frankfurt (Almanya) veri merkezindeki sunucumuzda durur. Başka bir ülkeden oynuyor ve kabul ediyorsan
++kaydın Almanya'ya aktarılır.
+ 
+ ### Saklama listesine
+ Hamle kayıtları: 90 gün; süre dolunca, en geç 91 gün içinde otomatik silinir.
+@@ -56,9 +62,14 @@ browser and is forgotten when the page closes; it does not link two visits to ea
+ because it singles out one visit we treat it as **pseudonymous personal data** and protect it as such.
+ 
+ **IP address:** To prevent abuse, your IP address is briefly processed in server memory; it is not written to the measurement records.
+-Other pages of the site keep IP addresses in technical logs for up to 14 days. [PERIOD: see item 8] This includes the game's own page
++Other pages of the site keep IP addresses in technical logs for at most 90 days. [PERIOD: see item 8] This includes the game's own page
+ (`/en/game/capyknots/`). The server time in a record is rounded down to the hour.
+ 
++**Türkiye:** No move record is sent, and you are not asked, if any one of these is true: your device's time zone is Istanbul, Turkish is among your
++browser's languages, or the game is set to Turkish. If you switch the game to Turkish while playing, sending stops and records not sent yet are
++deleted. These are device settings, not an exact measure of where you are: if you are in Türkiye but your settings point elsewhere, you are asked
++too, and the record is kept if you accept.
++
+ **Turning it off:** In the game, Settings → "Send diagnostics". Records not sent yet are deleted and no new ones are sent. If your
+ browser sends a Global Privacy Control signal, the switch counts as off. Only this choice and, if you were asked, your consent answer
+ are stored in your browser.
+@@ -67,13 +78,12 @@ are stored in your browser.
+ and we delete every record of that visit. Without the code we cannot tell which record is yours; it is deleted automatically once 90 days have passed, within 91 days at the latest.
+ 
+ ### Purposes and legal bases section
+-Move recording: balancing level difficulty, finding errors and improving the game. In Türkiye: legitimate interest (KVKK Art. 5/2-f). In
+-the European Economic Area, the United Kingdom and Switzerland: your consent; nothing is sent until you accept in the strip on screen,
+-and you withdraw it with the same switch.
++Move recording: balancing level difficulty, finding errors and improving the game. The legal basis is your consent:
++nothing is sent until you accept in the strip on screen, and you withdraw it with the "Send diagnostics" switch.
+ 
+ ### Transfers section
+-Move records are stored on our server in DigitalOcean's data centre in Frankfurt, Germany. If you play from Türkiye, this is a transfer
+-of your data abroad. [PLACEHOLDER K13: basis under KVKK Art. 9; not to be filled in before the decision]
++Move records are stored on our server in DigitalOcean's data centre in Frankfurt, Germany. If you play from another country and accept,
++your record is transferred to Germany.
+ 
+ ### Retention list
+ Move records: 90 days; deleted automatically after that, within 91 days at the latest.
+@@ -82,10 +92,12 @@ Move records: 90 days; deleted automatically after that, within 91 days at the l
+ Zepleron Studios (Alper Özel), Istanbul, Türkiye, support@zepleron.com.
+ 
+ ## Yayından önce doğrulanacaklar (metin bunlara dayanıyor)
+-1. **Yurt dışı aktarımın KVKK md. 9 dayanağı (K13) açık.** Metinde yer tutucu var. Sözleşme §2a: K13 ve şerit kararı kapanmadan kayıt açılmaz.
+-2. **Rıza şeridi ve Türkiye** sahip kararı bekliyor. Sözleşme §2a'nın varsayılanı: karar gelene kadar cihaz saat dilimi `Europe/Istanbul` ise
+-   hiçbir şey gönderilmez, diğer her yerde şerit. Taslak ise Türkiye'de kayıt açık (K13 kapanmış) hali anlatır; kayıt orada kapalıyken yayınlanırsa
+-   Türkiye'nin hukuki sebep ve aktarım cümleleri çıkarılmalı. Şeritsiz çıkılırsa hukuki sebep paragrafı yanlış olur.
++1. **Yurt dışı aktarımın KVKK md. 9 dayanağı (K13) açık.** Yer tutucu "Ek" bölümünde. Sözleşme §2a: K13 ve şerit kararı kapanmadan kayıt açılmaz.
++2. **Rıza şeridi ve Türkiye.** Ana metin sözleşme §2a'nın varsayılanını (K13 açıkken) anlatır: Türkiye işareti taşıyan cihazdan hiçbir şey
++   gönderilmez, diğer herkese şerit. K13 kapanırsa "Ek" bölümündeki cümleler girer. Şeritsiz çıkılırsa hukuki sebep paragrafı yanlış olur.
++   **Kalıntı risk (sahip bilerek kabul etmeli):** Türkiye'de olup saat dilimi, dili ve oyun dili farklı bir cihaz şeridi görür, kabul ederse kaydedilir;
++   metin bu yüzden "Türkiye'den hiç veri alınmaz" demez. **İstemci henüz bu kurala uymuyor** (23 Aralık, Capy a15609f): `consent.js` yalnız
++   `Europe/Istanbul` saat dilimine bakıyor; `Asia/Istanbul`, tarayıcı dili ve oyun dili eksik. Tamamlanmadan bu metin yayınlanamaz.
+ 3. **support@zepleron.com** açık mı: MX kaydı var, kutunun okunduğu doğrulanmadı.
+ 4. **Sunucu yedeği:** DigitalOcean otomatik yedeği açıksa silinen kayıt yedekte kalır; metin yedekten söz etmiyor. Bakılmadı (UNKNOWN).
+ 5. **İstemci metne uymalı:** ayar adı ("Tanılama gönder" / "Send diagnostics"), kodun Ayarlar'da görünmesi. Capy Knots arayüzü İngilizce;
+@@ -93,11 +105,20 @@ Zepleron Studios (Alper Özel), Istanbul, Türkiye, support@zepleron.com.
+ 6. **`/capyknots/play/` günlüğü** gerçekten kapalı olmalı (docs/ornek-nginx-capyknots.conf). http:// ile gelen ilk istek ayrı sunucu
+    bloğunda yönlendiriliyor; o satır genel günlüğe düşebilir.
+ 7. Mevcut "Anonim oynanma sayımı … kimlik kullanılmaz" maddesi yalnız `/api/olay` için doğru kalır; hamle kaydı ayrı madde olmalı, ikisi birleştirilmemeli.
+-8. **Teknik günlük süresi üç yerde farklı.** Bu taslak sözleşme §6'nın cümlesini kullanır ("14 güne kadar"); sözleşmeye göre bu haliyle YAYINLANMAZ, süre Uyum'a sorulacak. Sunucuda 14 döndürülmüş dosya +
+-   o günün dosyası durur, yani gerçek üst sınır 14 günü biraz aşar. Sitedeki metin (`privacy.tr/en.html`, saklama listesi) "en fazla 90 gün"
+-   der. Yayından önce üçü tek ifadeye indirilmeli; sitedeki satıra bu dalda dokunulmadı.
++8. **Teknik günlük süresi: şimdilik "en fazla 90 gün"** (sözleşme §6, 9ff6d26; sitedeki saklama listesiyle aynı). Hedef "en fazla 15 gün".
++   Sunucuda 23 Aralık'ta bakıldı (salt okunur, Orkestratör): `daily` + `rotate 14`, en eski kayıt 9 Aralık. 15 güne inmek için ikisi de kapanmalı:
++   (a) `/etc/logrotate.d/nginx` içinde `ifempty` (sahip onayıyla, docs/tel.md adım 6; bugünkü `notifempty` boş günde döndürmeyi atlar),
++   (b) DigitalOcean yedeği/snapshot'ı olmadığı (UNKNOWN, Platform'a soruldu; madde 4). Döndürme saati de oynayabilir (zamanlayıcı gecikmesi):
++   15 günün saat payıyla aşılmadığı o zaman ölçülmeli. İnerse iki dildeki cümle, "[SÜRE]" notları ve sitedeki "en fazla 90 gün" birlikte değişir.
+ 9. **`/capyknots/play/` için http:// ve www. istekleri** yönlendirme bloklarında günlüğe düşer (madde 6); oyun iframe'i https://zepleron.com
+    adresini kullandığından olağan oynayışta oluşmaz.
+ 10. **Saklama süresi (90 / 91 gün):** `tel.py bakim` gün dosyasını adındaki günden 90 gün sonra, gece 03:20-03:30'da (Türkiye saati) siler.
+    Günün ilk dakikasında yazılan kayıt en çok 90 gün 3,5 saat durur; metin bu yüzden "en geç 91 gün" der. Sunucu o gece kapalıysa ya da
+    bakım hata verirse silme bir sonraki koşuya kalır. "90 gün içinde" yazılmak istenirse koşul 89 güne inmeli.
++
++## Ek: K13 kapanırsa (Türkiye'de kayıt açılırsa) ana metinde değişecekler
++- İki dildeki "Türkiye" paragrafı çıkar.
++- Hukuki sebep, TR: "Türkiye'de meşru menfaat (KVKK md. 5/2-f). Diğer her yerde iznin: …" · EN: "In Türkiye: legitimate interest (KVKK Art. 5/2-f).
++  Everywhere else: your consent; …"
++- Aktarım, TR: "Türkiye'den oynuyorsan bu, verinin yurt dışına aktarılması demektir. [YER TUTUCU K13: KVKK md. 9 dayanağı; karar verilmeden
++  doldurulmaz]" · EN: "If you play from Türkiye, this is a transfer of your data abroad. [PLACEHOLDER K13: basis under KVKK Art. 9]"
+diff --git a/docs/tel.md b/docs/tel.md
+index d3f54b2..c708a2f 100644
+--- a/docs/tel.md
++++ b/docs/tel.md
+@@ -45,9 +45,10 @@ request body log or traceback is written by the endpoint. Site-wide and upstream
+ Nginx uses the IP only in its in-memory rate limit. Source tags can contain a short source label, not a full URL.
+ 
+ `GET /api/tel/v1/export?gun=YYYY-MM-DD` checks `Authorization: Bearer <key>` first. No key or wrong key gives
+-401, a bad date gives 400, and a missing file gives 404. The last line may be the day's rejection
++401, a bad date gives 400, and a day with neither a packet file nor a rejection counter gives 404. The last line may be the day's rejection
+ counter instead of a packet (see below). It streams NDJSON from an open file in chunks of at
+-most 64 KB, including decompression for gzip. Its Content-Length is the open file's size (gzip: ISIZE).
++most 64 KB, including decompression for gzip. Its Content-Length is the open file's size (gzip: ISIZE)
++plus the counter line, and one more byte if the day ends in half a line (a newline then keeps the counter on a line of its own).
+ Every other route or unsupported method gives 404. There is no public delete endpoint.
+ 
+ ## Rejection counter
+@@ -58,7 +59,9 @@ Every other route or unsupported method gives 404. There is no public delete end
+ ```
+ `e` is a name from the server's table or `unknown`, never the client's text. `neden` is one of: `shape` (not an object, or no event name),
+ `unknown` (name not in the table), `size` (over 5120 bytes), `missing` (required field), `type` (wrong type, value or range), `length` (`pt` and
+-`path` differ). One reason per event, the first that applies. No pid and no field value; `build` is the client's, so a day holds at most 100
++`path` differ). One reason per event, the first that applies. No pid and no field value; `build` is written only if it is a short git hash
++(7 to 12 digits 0-9a-f, as a clean Capy release build sends) and not part of the pid, else `other`: a dirty test build (`1bd4956+`) is `other`
++too. The client can still make up hashes, so a day holds at most 100
+ different keys and the rest adds to one key that says `other` everywhere. Tell the line apart by its key: packets have `ev`, this line has `ret`
+ (Capy's replay skips it). It survives a restart, is deleted with the 90-day rule, counts for the directory quota and is not touched by
+ `sil`. If writing it fails, the packet's answer stays 204 and the counts are written with the next rejection.
+@@ -102,6 +105,20 @@ different keys and the rest adds to one key that says `other` everywhere. Tell t
+ 5. Only now merge the nginx change, with owner approval. Autopull installs it and reloads nginx. Check `nginx -t`
+    on the server and test the endpoint. `docs/ornek-nginx-capyknots.conf` is only an example, not included anywhere.
+    A single-file game build with inline scripts needs exact script hashes before its play block can be enabled.
++6. Separate step, owner approval first (it changes the whole site's logs, not only this endpoint): let nginx logs rotate on empty days too.
++   With `notifempty` an empty day is skipped, so an address in error.log can outlive `daily` + `rotate 14` (about 15 days).
++   ```sh
++   cp -p /etc/logrotate.d/nginx /root/logrotate-nginx.once    # not inside /etc/logrotate.d: every file there is run
++   grep -nE 'daily|rotate|ifempty' /etc/logrotate.d/nginx     # expected: daily, rotate 14, notifempty
++   sed -i 's/^\([[:space:]]*\)notifempty/\1ifempty/' /etc/logrotate.d/nginx
++   logrotate -d /etc/logrotate.d/nginx                        # dry run: changes nothing, must show no error
++   ```
++   Check on the next two days that a new file appears even for an empty log, and that nothing is older than expected:
++   ```sh
++   ls -l --time-style=long-iso /var/log/nginx/; systemctl list-timers logrotate.timer
++   ```
++   Undo: `cp -p /root/logrotate-nginx.once /etc/logrotate.d/nginx`. Until this is done and droplet backups/snapshots are ruled out, the privacy
++   text says "at most 90 days" for technical logs, not 15.
+ 
+ Export key creation is a separate, owner-approved step. Generate a high-entropy random secret on the server,
+ store it in the owner's vault and in root-owned `/etc/zepleron/tel.env` (0600) as `TEL_EXPORT_KEY=...`, then restart
+@@ -129,7 +146,9 @@ reaches the 100 MB day quota in about 105 minutes and every other player gets 42
+ (the client drops what it cannot send); only that day's measurements are. The per-address limit is not lower on purpose: mobile
+ carriers and schools put many players behind one address.
+ 
+-The service warns once per level and day in the journal, without an address or packet data: day quota 50% and 80%, directory 80%.
++The service warns in the journal, without an address or packet data. Day quota: once at 50% and once at 80% per Turkey day. Directory: once
++at 80%, whatever the day, and again only after the directory was seen below 80% (looked at every minute while packets arrive, and at each
++write) and reached it anew. A restart forgets both, so a warning may come once more.
+ ```sh
+ journalctl -u zepleron-tel --since today | grep warning
+ ```
+@@ -169,9 +188,10 @@ directory, fsync it, replace the destination, and fsync the directory. Only regu
+ are processed; symlinks are ignored. Do not manually put future-day or multi-member gzip files in this directory.
+ Maintenance merges an existing gzip with the raw file before removing the raw file. A crash after publishing
+ the merged gzip but before removing the raw source can leave duplicate lines on the next merge; no lines are
+-lost. Temporary files left by a crash are removed by the next `sil` or `bakim`.
++lost. `bakim` cuts off a torn last line of a past day before it compresses it.
++Temporary files left by a crash are removed by the next `sil` or `bakim`.
+ A day file that cannot be read (corrupt gzip) is left as it is, named on stderr (`tel: failed: <file>`) and skipped; the other days are
+-processed and the exit code is 1. Export answers 503 for it, or breaks the transfer short of Content-Length if the damage is further in.
++processed and the exit code is 1. Export answers 503 for it, or, on a day without a counter, breaks the transfer short of Content-Length if the damage is further in.
+ 
+ ## Checks and deletion
+ 
+diff --git a/portal/server/tel.py b/portal/server/tel.py
+index f1037c6..a6d1bd2 100644
+--- a/portal/server/tel.py
++++ b/portal/server/tel.py
+@@ -39,6 +39,7 @@ RET_FILE = re.compile(r'([0-9]{4}-[0-9]{2}-[0-9]{2})\.ret\.json')
+ REASONS = ('shape', 'unknown', 'size', 'missing', 'type', 'length')
+ RET_FIELDS = ('g', 'build', 'e', 'neden')
+ RET_OTHER = ('other',) * 4
++RET_BUILD = re.compile(r'[0-9a-f]{7,12}')   # short git hash; anything else could carry an id or address
+ PID = re.compile(r'[0-9a-f]{32}')
+ 
+ 
+@@ -443,7 +444,9 @@ class Store:
+                     self.n_day += 1
+                     self.bytes += len(line)
+                     for name, reason in rejected:
+-                        build = packet['build'] if pid not in packet['build'] else 'other'
++                        build = packet['build']
++                        if not RET_BUILD.fullmatch(build) or build in pid:
++                            build = 'other'
+                         key = (packet['g'], build, name, reason)
+                         if key not in self.ret and len(self.ret.keys() - {RET_OTHER}) >= 100:
+                             key = RET_OTHER
+@@ -580,6 +583,17 @@ class Handler(BaseHTTPRequestHandler):
+                     f.seek(-4, 2)
+                     size = struct.unpack('<I', f.read(4))[0]
+                     f.seek(0)
++                if ret_line and size:   # a day that ends in half a line: keep the counter on a line of its own
++                    if compressed:      # the last byte is only known after reading it all
++                        last = b''
++                        with gzip.GzipFile(fileobj=f) as whole:
++                            while block := whole.read(65536):
++                                last = block[-1:]
++                        f.seek(0)
++                    else:
++                        last = os.pread(f.fileno(), 1, size - 1)
++                    if last != b'\n':
++                        ret_line = b'\n' + ret_line
+                 with contextlib.ExitStack() as stack:
+                     stream = stack.enter_context(gzip.GzipFile(fileobj=f)) if compressed else f
+                     block = stream.read(min(size, 65536) or 1) if compressed or size else b''
+@@ -726,15 +740,21 @@ def bakim():
+                 dest = path.with_suffix('.jsonl.gz')
+                 if dest.is_symlink():
+                     continue
++                with open_raw(path, os.O_RDWR) as f:
++                    repair(f)   # the service repairs a torn last line only on the day itself
+                 with temporary() as temp:
+                     with writer(temp, True) as out:
+                         for source in ([dest] if dest.exists() else []) + [path]:
++                            last = b'\n'
+                             with reader(source) as inp:
+                                 while True:
+                                     block = inp.read(65536)
+                                     if not block:
+                                         break
+                                     out.write(block)
++                                    last = block[-1:]
++                            if last != b'\n':
++                                out.write(b'\n')
+                     os.replace(temp, dest)
+                 sync_dir()
+                 path.unlink()
+diff --git a/portal/server/test_tel.py b/portal/server/test_tel.py
+index a757953..7dae95f 100644
+--- a/portal/server/test_tel.py
++++ b/portal/server/test_tel.py
+@@ -479,7 +479,6 @@ class TelemetryTests(unittest.TestCase):
+         self.assertTrue(all(0 < size <= 65536 for size in reads))
+ 
+     def test_export_corruption(self):
+-        self.counter().write_bytes(b'{"ret":[]}\n')
+         data = b'x' * (65536 * 4)
+         good = gzip.compress(data, mtime=0)
+         bad_crc = good[:-8] + bytes([good[-8] ^ 1]) + good[-7:]
+@@ -488,11 +487,16 @@ class TelemetryTests(unittest.TestCase):
+         with self.assertRaises(zlib.error):
+             gzip.decompress(bad_deflate)
+         gz = self.path.with_suffix('.jsonl.gz')
+-        for content, status in ((b'garbage header' + struct.pack('<I', 100), 503),
+-                                (b'garbage header' + struct.pack('<I', 0), 503),
+-                                (bad_crc, 200), (bad_deflate, 200)):
+-            with self.subTest(status=status, length=len(content)):
++        # With a counter the whole gz is read once before the headers, so the same damage is a clean 503.
++        for counter, content, status in ((False, b'garbage header' + struct.pack('<I', 100), 503),
++                                         (False, b'garbage header' + struct.pack('<I', 0), 503),
++                                         (False, bad_crc, 200), (False, bad_deflate, 200),
++                                         (True, b'garbage header' + struct.pack('<I', 100), 503),
++                                         (True, bad_crc, 503), (True, bad_deflate, 503)):
++            with self.subTest(counter=counter, status=status, length=len(content)):
+                 gz.write_bytes(content)
++                if counter:
++                    self.counter().write_bytes(b'{"ret":[]}\n')
+                 conn = http.client.HTTPConnection(*self.server.server_address, timeout=4)
+                 try:
+                     with patch.object(self.server, 'handle_error') as errors:
+@@ -800,13 +804,13 @@ class TelemetryTests(unittest.TestCase):
+         with patch.object(tel, 'PID_MIN', 1000):
+             for i in range(102):
+                 obj = packet(dict(e='alien', t=0))
+-                obj['build'] = str(i)
++                obj['build'] = f'{i:07x}'
+                 self.post(obj)
+         rows = json.loads(self.counter().read_bytes())['ret']
+         self.assertEqual(len(rows), 101)
+         self.assertEqual(rows[-1], dict(g='other', build='other', e='other', neden='other', n=2))
+         self.server.store = self.store = tel.Store()
+-        obj['build'] = '0'
++        obj['build'] = '0000000'
+         self.post(obj)
+         self.assertEqual(json.loads(self.counter().read_bytes())['ret'][0]['n'], 2)
+         old = self.counter().read_bytes()
+@@ -863,7 +867,7 @@ class TelemetryTests(unittest.TestCase):
+         with patch.object(tel.os, 'write', side_effect=OSError('disk')):
+             self.post(mixed, 503)
+         self.assertEqual(self.counter().read_bytes(), before)
+-        self.assertEqual(self.store.ret[('capyknots', 'test+1', 'unknown', 'unknown')], 1)
++        self.assertEqual(self.store.ret[('capyknots', 'other', 'unknown', 'unknown')], 1)
+ 
+     def test_export_counter_raw_gz_and_only(self):
+         obj = packet()
+@@ -931,6 +935,45 @@ class TelemetryTests(unittest.TestCase):
+         self.assertEqual(self.rows()[0]['ev'], [good, dict(good, t=2)])
+         self.assertIn(b'"e":"pause","neden":"type","n":1', (self.directory / '2026-12-23.ret.json').read_bytes())
+ 
++    def test_counter_build_is_a_short_hash_or_other(self):
++        pid = '0123456789abcdef' * 2
++        shown = {'1bd4956': '1bd4956', '0c9d8e7f6a5b': '0c9d8e7f6a5b'}
++        for build in (*shown, pid, pid.upper(), '.'.join(pid[i:i + 8] for i in range(0, 32, 8)), pid[:12], '203.0.113.7',
++                      '1bd4956+', '1BD4956', '1bd495', '1bd4956aaaaaa', 'kisi.adi'):
++            obj = dict(packet(None), build=build, pid=pid)
++            before = {r['build']: r['n'] for r in json.loads(self.counter().read_bytes())['ret']} if self.counter().exists() else {}
++            self.post(dict(obj, ev=[None]))
++            after = {r['build']: r['n'] for r in json.loads(self.counter().read_bytes())['ret']}
++            key = shown.get(build, 'other')
++            with self.subTest(build=build):
++                self.assertEqual(after, {**before, key: before.get(key, 0) + 1})
++        self.post(dict(packet(), build=pid.upper()))   # the envelope's own rule is unchanged
++        self.assertEqual(self.rows()[-1]['build'], pid.upper())
++
++    def test_torn_past_day_export_and_maintenance(self):
++        line, ret = encode(packet()) + b'\n', b'{"ret":[{"n":1}]}\n'
++        day = self.directory / '2026-12-22.jsonl'
++        gz = day.with_suffix('.jsonl.gz')
++        self.counter('2026-12-22').write_bytes(ret)
++        get = lambda: self.request(method='GET', path='/api/tel/v1/export?gun=2026-12-22', headers={'Authorization': 'Bearer test-only'})
++        for data, between in ((line + b'{"torn":', b'\n'), (line, b''), (b'', b'')):
++            for compressed in (False, True):
++                with self.subTest(data=data[-8:], gz=compressed):
++                    day.unlink(missing_ok=True), gz.unlink(missing_ok=True)
++                    (gz if compressed else day).write_bytes(gzip.compress(data) if compressed else data)
++                    code, headers, body = get()
++                    self.assertEqual((code, body), (200, data + between + ret))
++                    self.assertEqual(int(headers['Content-Length']), len(body))
++        gz.write_bytes(gzip.compress(line + b'{"torn":')[:-8] + b'\0' * 8)
++        self.assertEqual(get()[0], 503)                 # damaged gz: found while looking for its last byte
++        gz.write_bytes(gzip.compress(line + b'{"half":'))
++        day.write_bytes(line * 2 + b'{"torn":')
++        with contextlib.redirect_stdout(io.StringIO()):
++            self.assertEqual(tel.bakim(), 0)
++        self.assertFalse(day.exists())
++        self.assertEqual(gzip.decompress(gz.read_bytes()), line + b'{"half":\n' + line * 2)
++        self.assertEqual(get()[2], line + b'{"half":\n' + line * 2 + ret)
++
+     def test_cli_bad_pid(self):
+         with patch.object(sys, 'argv', ['tel.py', 'sil', '../bad']):
+             self.assertEqual(tel.main(), 2)
+diff --git a/portal/server/zepleron-tel-bakim.service b/portal/server/zepleron-tel-bakim.service
+index 560a676..17f53fd 100644
+--- a/portal/server/zepleron-tel-bakim.service
++++ b/portal/server/zepleron-tel-bakim.service
+@@ -1,4 +1,4 @@
+-# Compress past days, delete days older than 90 days (tel.py bakim; docs/tel.md). Never sees the export key.
++# Compress past days, delete days that are 90 or more days old (tel.py bakim; docs/tel.md). Never sees the export key.
+ [Unit]
+ Description=Zepleron packet telemetry: compression and retention
+ After=network.target

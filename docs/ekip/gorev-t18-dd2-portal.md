@@ -1,0 +1,9 @@
+# T18 — DD2 web paketini portala hazırla (dal, YAYIN YOK)
+Kaynak: Poki D&D şefi. Paket: ~/projects/dice-decks/build/dd2-web/ (index.html, web-boot.js, game.js, worker.js, assets/ — web2.css dahil; HEAD e2bdbfa4, ekonomi donuk). QA derlemesi (uiq probe için): `bash tools/dd2/build-web.sh` ile DD2_QA=1 → build/dd2-web-qa (dice-decks reposunda; dosyasını değiştirme, yalnız çalıştır).
+Önce: ~/projects/zepleron-website'ta `git fetch`, güncel origin/main (canlı 5119233 ya da yenisi) üstünden dal aç: dicedecks-dd2. Mevcut kirli dosyalara (panel_w.py, docs/layout-arastirma.md) dokunma.
+1) DD1'i site/dicedecks/play/legacy/ altına taşı (iç yollar/ nginx bloğu bozulmasın), DD2 paketini site/dicedecks/play/ altına koy. games.json/portal listesi gerekiyorsa minimal güncelle.
+2) nginx CSP (play bloğu): worker.js, assets, inline style/zoom için gerekenler; eski dd.zepleron.com / sslip izinlerini temizle. DD2 çevrimdışı: portal SDK/skor/kayıt adaptörü YOK (localStorage dd2.*; DD1 dd:* dokunulmaz); ilk sürümde sıralama yok; demo=1 yok. CSP dışında harici istek 0 olmalı.
+3) Yerel sunum + gerçek ekran görüntüsü (headless Chromium; Firefox ≥126/Safari yoksa NOT_RUN yaz): portal iframe 1000×564, 873×491, 830×467, ekran 1366×768, 1920×1080, mobil 360×800 — her birinde menü + oyun içi. `uiq probe` QA derlemesiyle. Kapı: yazı ≥12 px, kaydırma yok, taşma yok, fare hedefi ≥24 (öneri ≥32), mobil bozulmamış, konsol hatası/CSP ihlali 0, legacy/ yolu açılıyor.
+4) Kanıtı reports/zepleron-dd2-portal-20261221/ altına koy (görüntüler + probe çıktısı + kısa rapor.md).
+YAPMA: main'e alma, push main, canlı sunucu/nginx yükleme (dal yalnız). Kod değişikliği gerekirse (ts/proto2, ts/www) yapma, raporda yaz. Bitince: dal adı, commit, kanıt yolu, ölçüm tablosu, NOT_RUN listesi.
+Son satır: DURUM: BİTTİ / DEVAM / ENGEL.
